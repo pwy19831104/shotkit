@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build & test
+        run: |
+          xcodebuild -project ShotKit.xcodeproj -scheme ShotKit \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            -derivedDataPath build/DerivedData \
+            -enableCodeCoverage YES \
+            test CODE_SIGNING_ALLOWED=NO
+
+      - name: Coverage report
+        run: |
+          xcrun xccov view --report --only-targets \
+            build/DerivedData/Logs/Test/*.xcresult \
+            | grep -E "ShotKit.app|Coverage" | head -6
