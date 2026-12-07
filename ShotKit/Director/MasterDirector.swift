@@ -26,10 +26,28 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var zoomTarget: CGFloat?
     @Published private(set) var exposureBias: Float = 0
 
+    /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
+    let preference = PreferenceLearner()
+
     /// 大光比场景建议三连拍曝光融合（夜景/逆光）。
     var shouldUseBracket: Bool {
         guard let analysis else { return false }
         return ExposureFusion.shouldBracket(analysis, mode: effectiveMode)
+    }
+
+    /// 当前帧对应的预览可见区域。
+    func currentVisible() -> CGRect {
+        guard let analysis else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        return PreviewGeometry.visibleRect(videoAspect: analysis.imageAspect, viewAspect: viewportAspect)
+    }
+
+    /// 记录用户对构图变体的选择，更新偏好。
+    func record(_ variant: CropVariant) {
+        switch variant {
+        case .safety: preference.record(.safetyChosen)
+        case .closeUp: preference.record(.closeUpChosen)
+        case .room: preference.record(.roomChosen)
+        }
     }
 
     /// 请求相机平滑变焦。
@@ -75,7 +93,8 @@ final class MasterDirector: ObservableObject {
                                     mode: scene,
                                     aspect: aspect,
                                     visible: visible,
-                                    analysisAspect: imageAspect)
+                                    analysisAspect: imageAspect,
+                                    fillMultiplier: preference.fillAdjustment)
         plan.rect = stabilizer.smoothCrop(plan.rect,
                                           aspect: aspect.value,
                                           visible: visible,

@@ -46,7 +46,9 @@ struct CameraScreen: View {
             Text(camera.lastError ?? "")
         }
         .fullScreenCover(item: $camera.lastCapture) { photo in
-            ReviewScreen(photo: photo) { camera.lastCapture = nil }
+            ReviewScreen(photo: photo,
+                         onClose: { camera.lastCapture = nil },
+                         onChoose: { variant in director.record(variant) })
         }
     }
 
@@ -223,7 +225,7 @@ struct CameraScreen: View {
         HStack {
             if let hint = director.hints.first {
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold))
+                    Image(systemName: hintIcon(hint)).font(.system(size: 11, weight: .semibold))
                     Text(hint).font(.system(size: 13, weight: .medium))
                 }
                 .foregroundStyle(.white)
@@ -364,11 +366,28 @@ struct CameraScreen: View {
         abs(camera.currentZoom - factor) < 0.18
     }
 
+    /// 方向性引导图标：把文字提示升级成「看得懂的动作」。
+    private func hintIcon(_ hint: String) -> String {
+        if hint.contains("靠近") { return "plus.magnifyingglass" }
+        if hint.contains("后退") { return "minus.magnifyingglass" }
+        if hint.contains("端平") || hint.contains("歪") { return "level" }
+        if hint.contains("抬高") || hint.contains("出画") { return "arrow.up" }
+        if hint.contains("压") { return "arrow.down" }
+        if hint.contains("文字") { return "character.cursor.ibeam" }
+        if hint.contains("高光") || hint.contains("曝") || hint.contains("暗") { return "sun.max" }
+        if hint.contains("切掉") || hint.contains("边缘") { return "person.2" }
+        if hint.contains("软") || hint.contains("拿稳") { return "hand.raised" }
+        return "sparkles"
+    }
+
     private func shoot() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
                        aspect: director.aspect,
                        look: director.effectiveMode.look,
+                       analysis: director.analysis,
+                       mode: director.effectiveMode,
+                       visible: director.currentVisible(),
                        useBracket: director.shouldUseBracket)
     }
 }

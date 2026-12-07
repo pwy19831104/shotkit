@@ -14,6 +14,19 @@ struct CapturedPhoto: Identifiable {
     let id = UUID()
     let image: UIImage
     let caption: String
+    /// 未裁切原片（已归一化），用于拍后生成多种构图变体。
+    let original: UIImage
+    let context: RenderContext
+}
+
+/// 拍后重新构图所需的全部上下文。
+struct RenderContext {
+    var analysis: FrameAnalysis
+    var mode: SceneMode
+    var aspect: AspectRatio
+    var look: LookPreset
+    var analysisAspect: CGFloat
+    var visible: CGRect
 }
 
 enum CameraFailure: LocalizedError {
@@ -69,6 +82,9 @@ final class CameraSession: NSObject, ObservableObject {
         var aspect: AspectRatio
         var look: LookPreset
         var analysisAspect: CGFloat
+        var analysis: FrameAnalysis?
+        var mode: SceneMode
+        var visible: CGRect
 
         var caption: String {
             if plan != nil {
@@ -300,14 +316,23 @@ final class CameraSession: NSObject, ObservableObject {
 
     // MARK: - Capture
 
-    func capture(plan: CropPlan?, aspect: AspectRatio, look: LookPreset, useBracket: Bool = false) {
+    func capture(plan: CropPlan?,
+                 aspect: AspectRatio,
+                 look: LookPreset,
+                 analysis: FrameAnalysis?,
+                 mode: SceneMode,
+                 visible: CGRect,
+                 useBracket: Bool = false) {
         guard !isCapturing else { return }
         isCapturing = true
 
         let request = CaptureRequest(plan: plan,
                                      aspect: aspect,
                                      look: look,
-                                     analysisAspect: max(analysisSize.width, 1) / max(analysisSize.height, 1))
+                                     analysisAspect: max(analysisSize.width, 1) / max(analysisSize.height, 1),
+                                     analysis: analysis,
+                                     mode: mode,
+                                     visible: visible)
 
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -368,11 +393,21 @@ final class CameraSession: NSObject, ObservableObject {
                 }
                 return
             }
-            self.save(rendered, caption: request?.caption ?? "成片")
+            self.save(rendered,
+                      original: normalized,
+                      caption: request?.caption ?? "成片",
+                      context: RenderContext(
+                        analysis: request?.analysis ?? FrameAnalysis(),
+                        mode: request?.mode ?? .auto,
+                        aspect: request?.aspect ?? .fourFive,
+                        look: request?.look ?? .natural,
+                        analysisAspect: request?.analysisAspect ?? 0.5625,
+                        visible: request?.visible ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+                      ))
         }
     }
 
-    private func save(_ image: UIImage, caption: String) {
+    private func save(_ image: UIImage, original: UIImage, caption: String, context: RenderContext) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
             guard let self else { return }
             guard status == .authorized || status == .limited else {
@@ -388,7 +423,10 @@ final class CameraSession: NSObject, ObservableObject {
                 DispatchQueue.main.async {
                     self.isCapturing = false
                     if success {
-                        self.lastCapture = CapturedPhoto(image: image, caption: caption)
+                        self.lastCapture = CapturedPhoto(image: image,
+                                                         caption: caption,
+                                                         original: original,
+                                                         context: context)
                         self.captureCount += 1
                     } else {
                         self.lastError = error?.localizedDescription ?? "保存失败"

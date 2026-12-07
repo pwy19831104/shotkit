@@ -16,6 +16,12 @@ final class CompositionAnalyzer {
     private let saliencyRequest = VNGenerateAttentionBasedSaliencyImageRequest()
     private let horizonRequest = VNDetectHorizonRequest()
     private let classifyRequest = VNClassifyImageRequest()
+    private let textRequest: VNRecognizeTextRequest = {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        return request
+    }()
 
     /// 隔帧节流：脸+人体+亮度每帧；姿态/显著性/地平线每 2 帧；场景分类每 20 帧。
     private var frameCounter = 0
@@ -72,7 +78,7 @@ final class CompositionAnalyzer {
             // 第二层：隔帧跑，结果由 Stabilizer 保持。
             if counter.isMultiple(of: 2) {
                 do {
-                    try handler.perform([self.poseRequest, self.saliencyRequest, self.horizonRequest])
+                    try handler.perform([self.poseRequest, self.saliencyRequest, self.horizonRequest, self.textRequest])
                 } catch { }
             }
 
@@ -120,6 +126,10 @@ final class CompositionAnalyzer {
                 analysis.sceneLabels = classifications.prefix(5).map {
                     ($0.identifier, CGFloat($0.confidence))
                 }
+            }
+
+            if let texts = self.textRequest.results {
+                analysis.textRegions = texts.map { Self.topLeft($0.boundingBox) }
             }
 
             let metrics = Self.lumaMetrics(buffer, face: analysis.face)

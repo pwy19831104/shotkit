@@ -108,6 +108,13 @@ enum CompositionRules {
         total += 0.04
         if plan.edgeClipped { issues.append((2, "主体贴边，退半步或换个角度")) }
 
+        // 文字保护：切字是低级错误，零容忍。
+        weighted += (plan.clippedTextCount == 0 ? 1 : 0.1) * 0.06
+        total += 0.06
+        if plan.clippedTextCount > 0 {
+            issues.append((3, "裁切会切断文字，换个角度"))
+        }
+
         // 裁得越狠，画质越差。这一分逼用户「用脚变焦」。
         let visibleArea = max(visible.width * visible.height, 0.001)
         let areaRatio = (crop.width * crop.height) / visibleArea

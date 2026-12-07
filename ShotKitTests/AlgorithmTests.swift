@@ -252,6 +252,144 @@ final class ExposureFusionTests: XCTestCase {
     }
 }
 
+final class TextProtectionTests: XCTestCase {
+    func testAvoidTextClippingShiftsUp() {
+        let rect = CGRect(x: 0.1, y: 0.20, width: 0.8, height: 0.6) // maxY = 0.80
+        let text = CGRect(x: 0.3, y: 0.75, width: 0.4, height: 0.08)
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+        let adjusted = CropPlanner.avoidTextClipping(rect, visible: visible, textRegions: [text])
+        XCTAssertEqual(CropPlanner.clippedTextCount(adjusted, textRegions: [text]), 0)
+        // 最小位移优先：框底对齐字底，只下移 0.03
+        XCTAssertEqual(adjusted.minY, 0.23, accuracy: 0.001)
+        // 文字基本完整在框内（带浮点 epsilon，不依赖 CGRect.contains 的精确性）
+        XCTAssertGreaterThanOrEqual(adjusted.maxY, text.maxY - 0.001)
+        XCTAssertLessThanOrEqual(adjusted.minY, text.minY + 0.001)
+    }
+
+    func testTextInsideCropIsNotShifted() {
+        let rect = CGRect(x: 0.1, y: 0.10, width: 0.8, height: 0.8)
+        let text = CGRect(x: 0.4, y: 0.20, width: 0.2, height: 0.05)
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+        let adjusted = CropPlanner.avoidTextClipping(rect, visible: visible, textRegions: [text])
+        XCTAssertEqual(adjusted, rect)
+        XCTAssertEqual(CropPlanner.clippedTextCount(adjusted, textRegions: [text]), 0)
+    }
+
+    func testPlanProtectsTextAtBottom() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.22, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.50, y: 0.30)
+        analysis.textRegions = [CGRect(x: 0.30, y: 0.78, width: 0.40, height: 0.06)]
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: 1080.0 / 1920.0)
+        XCTAssertEqual(plan.clippedTextCount, 0)
+    }
+
+    func testClippedTextLowersScore() {
+        var analysis = FrameAnalysis()
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.5, y: 0.34)
+        analysis.brightness = 0.5
+        analysis.contrast = 0.25
+        analysis.textRegions = [CGRect(x: 0.30, y: 0.78, width: 0.40, height: 0.06)]
+
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: visible,
+                                    analysisAspect: 1080.0 / 1920.0)
+        var bad = plan
+        bad.clippedTextCount = 1
+        let goodResult = CompositionRules.evaluate(analysis: analysis, plan: plan, mode: .portrait, visible: visible)
+        let badResult = CompositionRules.evaluate(analysis: analysis, plan: bad, mode: .portrait, visible: visible)
+        XCTAssertGreaterThan(goodResult.score, badResult.score)
+        XCTAssertTrue(badResult.hints.contains { $0.contains("文字") })
+    }
+}
+
+final class CropVariantTests: XCTestCase {
+    private func faceAnalysis() -> FrameAnalysis {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.50, y: 0.34)
+        analysis.brightness = 0.5
+        return analysis
+    }
+
+    func testVariantsProduceDifferentCropSizes() {
+        let analysis = faceAnalysis()
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+        func plan(_ variant: CropVariant) -> CropPlan {
+            CropPlanner.plan(analysis: analysis,
+                             mode: .portrait,
+                             aspect: .fourFive,
+                             visible: visible,
+                             analysisAspect: 1080.0 / 1920.0,
+                             fillMultiplier: variant.fillMultiplier)
+        }
+
+        let safety = plan(.safety)
+        let closeUp = plan(.closeUp)
+        let room = plan(.room)
+
+        XCTAssertLessThan(closeUp.areaFraction, safety.areaFraction)
+        XCTAssertGreaterThan(room.areaFraction, safety.areaFraction)
+    }
+}
+
+final class PreferenceLearnerTests: XCTestCase {
+    func testSignalsMovePadding() {
+        let learner = PreferenceLearner(store: UserDefaults(suiteName: "test.pref\(UUID())")!)
+        XCTAssertEqual(learner.padding, 0.5, accuracy: 0.001)
+
+        learner.record(.closeUpChosen)
+        XCTAssertEqual(learner.padding, 0.35, accuracy: 0.001)
+        XCTAssertEqual(learner.fillAdjustment, 0.85 + 0.30 * 0.35, accuracy: 0.001)
+
+        learner.record(.roomChosen)
+        XCTAssertEqual(learner.padding, 0.50, accuracy: 0.001)
+    }
+
+    func testPaddingIsClamped() {
+        let learner = PreferenceLearner(store: UserDefaults(suiteName: "test.pref\(UUID())")!)
+        for _ in 0..<10 { learner.record(.roomChosen) }
+        XCTAssertEqual(learner.padding, 1.0, accuracy: 0.001)
+
+        for _ in 0..<20 { learner.record(.closeUpChosen) }
+        XCTAssertEqual(learner.padding, 0.0, accuracy: 0.001)
+    }
+
+    func testPersistenceRoundTrip() {
+        let suite = "test.pref.persist\(UUID())"
+        let first = PreferenceLearner(store: UserDefaults(suiteName: suite)!)
+        first.record(.closeUpChosen)
+
+        let second = PreferenceLearner(store: UserDefaults(suiteName: suite)!)
+        XCTAssertEqual(second.padding, 0.35, accuracy: 0.001)
+    }
+
+    func testStyleNameBands() {
+        let store = UserDefaults(suiteName: "test.pref\(UUID())")!
+        let compact = PreferenceLearner(store: store)
+        for _ in 0..<3 { compact.record(.closeUpChosen) } // 0.05
+        XCTAssertEqual(compact.styleName, "紧凑特写")
+
+        let balanced = PreferenceLearner(store: UserDefaults(suiteName: "test.pref\(UUID())")!)
+        XCTAssertEqual(balanced.styleName, "均衡构图")
+    }
+}
+
 final class GroupFramingTests: XCTestCase {
     func testFacesUnionWithPaddingAndMemberCount() {
         let faces = [

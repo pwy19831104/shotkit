@@ -8,6 +8,8 @@ struct FrameAnalysis {
     var face: CGRect?
     /// 画面内全部人脸（按面积降序）。
     var faces: [CGRect] = []
+    /// 文字区域（归一化，左上原点）。裁切时必须保护，切字是低级错误。
+    var textRegions: [CGRect] = []
     var person: CGRect?
     var salient: CGRect?
     /// 双眼连线中点，归一化坐标。

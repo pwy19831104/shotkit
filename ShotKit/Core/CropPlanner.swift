@@ -11,6 +11,8 @@ struct CropPlan: Equatable {
     var isGroup: Bool = false
     /// 主体贴住裁切框边缘（再退一点会更好）。
     var edgeClipped: Bool = false
+    /// 裁切框切断的文字区域数量。0 = 零失误。
+    var clippedTextCount: Int = 0
 
     var areaFraction: CGFloat {
         rect.width * rect.height
@@ -22,7 +24,8 @@ enum CropPlanner {
                      mode: SceneMode,
                      aspect: AspectRatio,
                      visible: CGRect,
-                     analysisAspect: CGFloat) -> CropPlan {
+                     analysisAspect: CGFloat,
+                     fillMultiplier: CGFloat = 1.0) -> CropPlan {
         guard analysisAspect > 0,
               visible.width > 0.05,
               visible.height > 0.05 else {
@@ -48,31 +51,33 @@ enum CropPlanner {
         let isGroup: Bool
         let targetFill: CGFloat
 
+        let multiplier = fillMultiplier.clamped(to: 0.6...1.6)
+
         if let group {
             subject = group.rect
             isFace = false
             isGroup = true
-            targetFill = group.targetFill
+            targetFill = group.targetFill * multiplier
         } else if fullBodyPortrait, let poseExtent {
             subject = poseExtent
             isFace = false
             isGroup = false
-            targetFill = 0.80
+            targetFill = 0.80 * multiplier
         } else if mode.prefersFace, let face {
             subject = face
             isFace = true
             isGroup = false
-            targetFill = mode.targetFaceFill
+            targetFill = mode.targetFaceFill * multiplier
         } else if let body {
             subject = body
             isFace = false
             isGroup = false
-            targetFill = mode.targetBodyFill
+            targetFill = mode.targetBodyFill * multiplier
         } else if let face {
             subject = face
             isFace = true
             isGroup = false
-            targetFill = mode.targetFaceFill
+            targetFill = mode.targetFaceFill * multiplier
         } else {
             subject = nil
             isFace = false
@@ -121,26 +126,72 @@ enum CropPlanner {
         let rect = CGRect(x: originX, y: originY, width: cropWidth, height: cropHeight)
             .intersection(visible)
 
-        let fill = subject.height / max(rect.height, 0.01)
+        // 文字保护：优先平移避开切字。
+        let adjusted = avoidTextClipping(rect, visible: visible, textRegions: analysis.textRegions)
+        let clippedText = clippedTextCount(adjusted, textRegions: analysis.textRegions)
+
+        let fill = subject.height / max(adjusted.height, 0.01)
         var shot = ShotSize.from(fill: fill, isFace: isFace)
         if let pose = analysis.bodyPose,
-           let poseShot = PoseFraming.shotSize(pose: pose, crop: rect, face: face) {
+           let poseShot = PoseFraming.shotSize(pose: pose, crop: adjusted, face: face) {
             shot = poseShot
         }
 
-        let marginX = rect.width * 0.012
-        let marginY = rect.height * 0.012
-        let edgeClipped = subject.minX < rect.minX + marginX
-            || subject.maxX > rect.maxX - marginX
-            || subject.maxY > rect.maxY - marginY
+        let marginX = adjusted.width * 0.012
+        let marginY = adjusted.height * 0.012
+        let edgeClipped = subject.minX < adjusted.minX + marginX
+            || subject.maxX > adjusted.maxX - marginX
+            || subject.maxY > adjusted.maxY - marginY
 
         let confidence = clamp01(subject.height / max(visible.height * 0.45, 0.01))
-        return CropPlan(rect: rect,
+        return CropPlan(rect: adjusted,
                         shotSize: shot,
                         confidence: max(0.2, confidence),
                         subjectIsFace: isFace,
                         isGroup: isGroup,
-                        edgeClipped: edgeClipped)
+                        edgeClipped: edgeClipped,
+                        clippedTextCount: clippedText)
+    }
+
+    static func clippedTextCount(_ rect: CGRect, textRegions: [CGRect]) -> Int {
+        // 用「文字核心」（内缩 0.001）判定，避免浮点误差把贴边对齐误判为切字。
+        textRegions.filter { text in
+            let core = text.insetBy(dx: 0, dy: 0.001)
+            return core.intersects(rect) && !rect.contains(core)
+        }.count
+    }
+
+    /// 文字避让：若裁切框切到文字，尝试上下平移让它完整进入或完全离开。
+    static func avoidTextClipping(_ rect: CGRect,
+                                  visible: CGRect,
+                                  textRegions: [CGRect]) -> CGRect {
+        guard !textRegions.isEmpty else { return rect }
+
+        var best = rect
+        var bestClipped = Int.max
+
+        // 候选平移：直接构造「对齐」后的框，避免浮点误差。
+        // 按位移幅度从小到大试，第一个零切字的解即最优。
+        var candidates: [CGFloat] = [0]
+        for text in textRegions where text.intersects(rect) && !rect.contains(text) {
+            candidates.append(text.minY - rect.minY) // 框顶=字顶（包含）
+            candidates.append(text.maxY - rect.maxY) // 框底=字底（包含）
+            candidates.append(text.maxY - rect.minY) // 框顶=字底（排除在上）
+            candidates.append(text.minY - rect.maxY) // 框底=字顶（排除在下）
+        }
+
+        for dy in candidates.sorted(by: { abs($0) < abs($1) }) {
+            var candidate = rect.offsetBy(dx: 0, dy: dy)
+            candidate.origin.y = candidate.origin.y.clamped(
+                to: visible.minY...max(visible.minY, visible.maxY - rect.height))
+            let clipped = clippedTextCount(candidate, textRegions: textRegions)
+            if clipped < bestClipped {
+                bestClipped = clipped
+                best = candidate
+            }
+            if clipped == 0 { break }
+        }
+        return best
     }
 
     /// 没有主体时，按画幅居中裁切；有地平线时放到上/下三分线。
