@@ -29,6 +29,9 @@ final class CompositionAnalyzer {
     private var lastAccepted = Date.distantPast
     private var averageProcessing: TimeInterval = 0.08
 
+    /// 分析能力位掩码：按场景裁剪 Vision 请求集合（主线程写，分析队列读）。
+    var capabilities: AnalysisCapabilities = .all
+
     private var currentPolicy: AnalysisThrottle.Policy {
         AnalysisThrottle.policy(thermal: ProcessInfo.processInfo.thermalState,
                                 averageProcessing: averageProcessing)
@@ -91,25 +94,39 @@ final class CompositionAnalyzer {
 
             let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:])
             let policy = self.currentPolicy
+            let capabilities = self.capabilities
 
             // 第一层：每帧必跑（脸 + 人体），主体不能丢。
-            do {
-                try handler.perform([self.faceRequest, self.humanRequest])
-            } catch {
-                // 识别失败也要把亮度信息交出去，构图不是唯一的事。
+            var layerOne: [VNRequest] = []
+            if capabilities.contains(.face) { layerOne.append(self.faceRequest) }
+            if capabilities.contains(.human) { layerOne.append(self.humanRequest) }
+            if !layerOne.isEmpty {
+                do {
+                    try handler.perform(layerOne)
+                } catch {
+                    // 识别失败也要把亮度信息交出去，构图不是唯一的事。
+                }
             }
 
             // 第二层：按策略隔帧跑，结果由 Stabilizer 保持。
             if counter.isMultiple(of: policy.poseStride) {
-                do {
-                    try handler.perform([self.poseRequest, self.saliencyRequest,
-                                         self.horizonRequest, self.textRequest,
-                                         self.qualityRequest])
-                } catch { }
+                var layerTwo: [VNRequest] = []
+                if capabilities.contains(.pose) { layerTwo.append(self.poseRequest) }
+                if capabilities.contains(.saliency) { layerTwo.append(self.saliencyRequest) }
+                if capabilities.contains(.horizon) { layerTwo.append(self.horizonRequest) }
+                if capabilities.contains(.text) { layerTwo.append(self.textRequest) }
+                if capabilities.contains(.quality) { layerTwo.append(self.qualityRequest) }
+                if !layerTwo.isEmpty {
+                    do {
+                        try handler.perform(layerTwo)
+                    } catch { }
+                }
             }
 
             // 第三层：约 2.5s 一次，只用于场景分流。
-            if policy.classifyStride > 0, counter.isMultiple(of: policy.classifyStride) {
+            if capabilities.contains(.classify),
+               policy.classifyStride > 0,
+               counter.isMultiple(of: policy.classifyStride) {
                 do {
                     try handler.perform([self.classifyRequest])
                 } catch { }

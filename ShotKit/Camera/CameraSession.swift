@@ -154,6 +154,14 @@ final class CameraSession: NSObject, ObservableObject {
         }
     }
 
+    /// 分析能力位掩码（按场景裁剪 Vision 请求）。
+    var capabilities: AnalysisCapabilities = .all {
+        didSet {
+            guard capabilities != oldValue else { return }
+            analyzer.capabilities = capabilities
+        }
+    }
+
     // MARK: - Lifecycle
 
     /// 状态迁移（幂等，非法迁移静默忽略）。

@@ -92,6 +92,7 @@ final class MasterDirector: ObservableObject {
     private var stabilizer = Stabilizer()
     private var exposureMeter = ExposureMeter()
     private var zoomAdvisor = ZoomAdvisor()
+    private var occlusionTracker = FaceOcclusionTracker()
 
     private var lastIngest = Date.distantPast
     private var manualZoomUntil = Date.distantPast
@@ -120,6 +121,17 @@ final class MasterDirector: ObservableObject {
 
         // 1. 先去抖，再谈构图。
         let analysis = stabilizer.stabilize(input)
+
+        // 1.4 人脸遮挡降级：手/杯子遮脸时 face 框突变，构图降级用人体/显著性。
+        let occluded = occlusionTracker.update(face: analysis.face, now: now)
+        var effective = analysis
+        if occluded {
+            effective.face = nil
+            effective.eyeCenter = nil
+            effective.faceYaw = nil
+            effective.faceQuality = nil
+        }
+
         self.analysis = analysis
         averageProcessing = averageProcessing * 0.8 + analysis.processingTime * 0.2
 
@@ -130,7 +142,7 @@ final class MasterDirector: ObservableObject {
         let visible = PreviewGeometry.visibleRect(videoAspect: imageAspect, viewAspect: viewportAspect)
 
         // 2. 景别 + 裁切，再平滑裁切框（保证成片比例不变形）。
-        var plan = CropPlanner.plan(analysis: analysis,
+        var plan = CropPlanner.plan(analysis: effective,
                                     mode: scene,
                                     aspect: aspect,
                                     visible: visible,
@@ -151,7 +163,7 @@ final class MasterDirector: ObservableObject {
             onMomentCapture?()
         }
 
-        let evaluation = CompositionRules.evaluate(analysis: analysis,
+        let evaluation = CompositionRules.evaluate(analysis: effective,
                                                    plan: plan,
                                                    mode: scene,
                                                    visible: visible)

@@ -29,6 +29,11 @@ struct DiagnosticsScreen: View {
                     row("渲染熔断", camera.isRenderBroken ? "已熔断" : "正常")
                     row("会话状态", "\(camera.lifecycleState)")
                 }
+                Section("当前场景参数") {
+                    ForEach(director.effectiveMode.parameterTable, id: \.0) { entry in
+                        row(entry.0, entry.1)
+                    }
+                }
                 Section("拍摄测试") {
                     Button("拍摄一张查看分辨率") {
                         camera.capture(plan: nil,

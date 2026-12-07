@@ -30,6 +30,12 @@ struct RootView: View {
                 camera.stop()
                 tilt.stop()
             }
+            .onChange(of: director.mode) { _, _ in
+                updateCapabilities()
+            }
+            .onChange(of: director.effectiveMode) { _, _ in
+                updateCapabilities()
+            }
     }
 
     private func wire() {
@@ -57,5 +63,13 @@ struct RootView: View {
                            visible: director.currentVisible(),
                            useBracket: director.shouldUseBracket)
         }
+    }
+
+    /// 按场景裁剪分析能力（对标美摄检测能力位掩码）：
+    /// auto 需要全能力检测场景；手动模式按场景所需裁剪 Vision 请求。
+    private func updateCapabilities() {
+        camera.capabilities = director.mode == .auto
+            ? .all
+            : director.effectiveMode.requiredCapabilities
     }
 }

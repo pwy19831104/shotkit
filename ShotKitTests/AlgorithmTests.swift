@@ -1684,3 +1684,72 @@ extension PerformanceTests {
         }
     }
 }
+
+// MARK: - v26 能力位掩码 + 遮挡降级 + 场景参数表
+
+final class FaceOcclusionTrackerTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 1_000)
+    private let normal = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+    private let tiny = CGRect(x: 0.70, y: 0.70, width: 0.08, height: 0.08)
+
+    func testSuddenShrinkTriggersOcclusion() {
+        var tracker = FaceOcclusionTracker()
+        XCTAssertFalse(tracker.update(face: normal, now: start))
+        XCTAssertFalse(tracker.update(face: tiny, now: start.addingTimeInterval(0.1)))
+        XCTAssertTrue(tracker.update(face: tiny, now: start.addingTimeInterval(0.2)))
+    }
+
+    func testNormalMotionDoesNotTrigger() {
+        var tracker = FaceOcclusionTracker()
+        let moving = CGRect(x: 0.40, y: 0.30, width: 0.22, height: 0.21)
+        _ = tracker.update(face: normal, now: start)
+        for index in 1...5 {
+            XCTAssertFalse(tracker.update(face: moving, now: start.addingTimeInterval(Double(index) * 0.1)))
+        }
+    }
+
+    func testStableRecoveryClearsOcclusion() {
+        var tracker = FaceOcclusionTracker()
+        _ = tracker.update(face: normal, now: start)
+        _ = tracker.update(face: tiny, now: start.addingTimeInterval(0.1))
+        XCTAssertTrue(tracker.update(face: tiny, now: start.addingTimeInterval(0.2)))
+        _ = tracker.update(face: normal, now: start.addingTimeInterval(0.3))
+        XCTAssertFalse(tracker.update(face: normal, now: start.addingTimeInterval(0.4)))
+    }
+
+    func testOcclusionWindowExpires() {
+        var tracker = FaceOcclusionTracker()
+        _ = tracker.update(face: normal, now: start)
+        _ = tracker.update(face: tiny, now: start.addingTimeInterval(0.1))
+        XCTAssertTrue(tracker.update(face: tiny, now: start.addingTimeInterval(0.2)))
+        XCTAssertFalse(tracker.update(face: normal, now: start.addingTimeInterval(1.5)))
+    }
+}
+
+final class AnalysisCapabilitiesTests: XCTestCase {
+    func testOptionSetOperations() {
+        let faceOnly: AnalysisCapabilities = [.face]
+        XCTAssertTrue(faceOnly.contains(.face))
+        XCTAssertFalse(faceOnly.contains(.horizon))
+        XCTAssertTrue(AnalysisCapabilities.all.contains(.classify))
+        XCTAssertEqual(AnalysisCapabilities.all.description,
+                       "人脸/人体/姿态/显著性/地平线/文字/质量/分类")
+    }
+
+    func testSceneCapabilityPruning() {
+        XCTAssertEqual(SceneMode.auto.requiredCapabilities, .all)
+        XCTAssertFalse(SceneMode.portrait.requiredCapabilities.contains(.horizon))
+        XCTAssertFalse(SceneMode.portrait.requiredCapabilities.contains(.classify))
+        XCTAssertTrue(SceneMode.portrait.requiredCapabilities.contains(.face))
+        XCTAssertTrue(SceneMode.landscape.requiredCapabilities.contains(.horizon))
+        XCTAssertFalse(SceneMode.landscape.requiredCapabilities.contains(.quality))
+        XCTAssertTrue(SceneMode.night.requiredCapabilities.contains(.quality))
+    }
+
+    func testParameterTableIsComplete() {
+        let table = SceneMode.portrait.parameterTable
+        XCTAssertEqual(table.count, 8)
+        XCTAssertTrue(table.contains { $0.0 == "检测能力" })
+        XCTAssertTrue(table.contains { $0.0 == "画幅" })
+    }
+}

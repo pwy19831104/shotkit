@@ -50,6 +50,9 @@
 | E9 | 连拍队列 | 拍摄中按快门被静默丢弃 | ✅ v22 |
 | E10 | 作品库容量管理 | 作品库无界增长，存储压力 | ✅ v23 |
 | E11 | 算法性能测试补齐 | 只有 2 个模块有吞吐基准 | ✅ v24 |
+| E12 | 能力位掩码 | Vision 请求全跑，无按场景裁剪 | ✅ v26 |
+| E14 | 人脸遮挡降级 | 遮脸时构图用残缺人脸框 | ✅ v26 |
+| E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 
 ---
 
@@ -142,12 +145,20 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v25）
+## 下一批（v27）
 
-1. **真机验收**：用自检页（含分享导出）+ README 验收清单上真机验证 A1-E11。
+1. **真机验收**：用自检页（含分享导出）+ README 验收清单上真机验证 A1-E15。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E12 能力位掩码 + E14 遮挡降级 + E15 参数表 ✅（对标美摄 AR Scene SDK）
+
+- **E12**：`AnalysisCapabilities` OptionSet（脸/人体/姿态/显著性/地平线/文字/质量/分类 8 位）+ `SceneMode.requiredCapabilities` 按场景裁剪（人像不开地平线/分类、夜景留质量）——对标美摄 HUMAN_DETECTION_FEATURE_* 位掩码。auto 模式全开（它靠这些能力检测场景），手动模式按需裁剪。
+- **E14**：`FaceOcclusionTracker`——face 框突变（IoU<0.08 且面积骤减）+ 持续异常 2 帧 → 遮挡窗口 1s，构图降级用人体/显著性；窗口内面积恢复基准 70% 连续 2 帧 → 提前解除（对标美摄 AI Face Occlusion）。
+- **E15**：`SceneMode.parameterTable` 8 项参数一键可读，自检页新增「当前场景参数」区。
+- 测试：`FaceOcclusionTrackerTests`（触发/正常运动不误报/稳定恢复/窗口过期）、`AnalysisCapabilitiesTests`（OptionSet 运算、场景裁剪、参数表完整性）。
+
 
 ## E11 算法性能测试补齐 ✅
 

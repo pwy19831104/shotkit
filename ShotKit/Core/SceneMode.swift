@@ -126,4 +126,32 @@ enum SceneMode: String, CaseIterable, Identifiable {
         case .pet: 2.8
         }
     }
+
+    /// 该场景需要的分析能力（对标美摄检测能力位掩码，按需裁剪 Vision 请求）。
+    /// auto 模式必须全开——它靠这些能力检测场景。
+    var requiredCapabilities: AnalysisCapabilities {
+        switch self {
+        case .auto: return .all
+        case .portrait: return [.face, .human, .pose, .quality, .saliency]
+        case .landscape: return [.saliency, .horizon, .text, .face]
+        case .street: return [.face, .human, .saliency, .horizon, .text]
+        case .night: return [.face, .human, .quality, .saliency]
+        case .food: return [.saliency, .text, .classify]
+        case .pet: return [.saliency, .classify, .face]
+        }
+    }
+
+    /// 场景参数表（自检页/调试用）：当前场景的全部构图参数一键可读。
+    var parameterTable: [(String, String)] {
+        [
+            ("主体优先级", prefersFace ? "人脸优先" : "显著区优先"),
+            ("人脸占比", String(format: "%.0f%%", targetFaceFill * 100)),
+            ("主体占比", String(format: "%.0f%%", targetBodyFill * 100)),
+            ("画幅", aspect.title),
+            ("曝光补偿", String(format: "%+.1f EV", exposureBias)),
+            ("风格", look.title),
+            ("自动变焦上限", String(format: "%.1fx", maxAutoZoom)),
+            ("检测能力", requiredCapabilities.description)
+        ]
+    }
 }
