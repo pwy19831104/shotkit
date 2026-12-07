@@ -4,8 +4,32 @@ import AVFoundation
 /// 抽出来是为了单测——这些映射关系错一个，真机预览就会左右反。
 enum CameraPolicy {
     /// 分析帧的 Vision 方向。前置画面预览镜像，分析坐标系必须跟着镜像。
-    static func orientation(for position: AVCaptureDevice.Position) -> CGImagePropertyOrientation {
-        position == .front ? .rightMirrored : .right
+    /// rotationAngle 来自 AVCaptureConnection.videoRotationAngle（设备方向补偿角，iOS 17+）：
+    /// 90° = 竖持（home 下），0° = 横持（home 右），180° = 横持（home 左），270° = 倒竖。
+    static func orientation(for position: AVCaptureDevice.Position,
+                            rotationAngle: CGFloat = 90) -> CGImagePropertyOrientation {
+        let mirrored = position == .front
+        switch Int(rotationAngle.rounded()) % 360 {
+        case 0: return mirrored ? .upMirrored : .up
+        case 180, -180: return mirrored ? .downMirrored : .down
+        case 270, -90: return mirrored ? .leftMirrored : .left
+        default: return mirrored ? .rightMirrored : .right  // 90（竖持）
+        }
+    }
+
+    /// 缓冲（sensor 方向）→ 显示方向的正立尺寸。
+    /// ±90° 旋转（竖持）交换宽高；0/180°（横持）不交换。
+    /// 错一个方向，analysisAspect 就会错 → 成片裁切拉伸（v42 修复的根因）。
+    static func uprightSize(bufferWidth: Int, bufferHeight: Int,
+                            orientation: CGImagePropertyOrientation) -> CGSize {
+        let rotates90: Bool
+        switch orientation {
+        case .right, .left, .rightMirrored, .leftMirrored: rotates90 = true
+        default: rotates90 = false
+        }
+        return rotates90
+            ? CGSize(width: bufferHeight, height: bufferWidth)
+            : CGSize(width: bufferWidth, height: bufferHeight)
     }
 
     /// 预览与成片是否水平镜像（前置自拍习惯）。

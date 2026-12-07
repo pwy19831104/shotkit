@@ -802,10 +802,14 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         // 节流交给 Analyzer 的热状态策略，这里只做缓冲与提数。
-        let upright = CGSize(width: CVPixelBufferGetHeight(buffer),
-                             height: CVPixelBufferGetWidth(buffer))
+        // 方向跟随真实设备旋转（v42 修复）：恒竖假设在横拍时导致裁切拉伸。
+        let orientation = CameraPolicy.orientation(for: position,
+                                                   rotationAngle: connection.videoRotationAngle)
+        let upright = CameraPolicy.uprightSize(bufferWidth: CVPixelBufferGetWidth(buffer),
+                                               bufferHeight: CVPixelBufferGetHeight(buffer),
+                                               orientation: orientation)
 
-        analyzer.submit(buffer, orientation: CameraPolicy.orientation(for: position)) { [weak self] analysis in
+        analyzer.submit(buffer, orientation: orientation) { [weak self] analysis in
             guard let self else { return }
             if self.analysisSize != upright {
                 self.analysisSize = upright
