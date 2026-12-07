@@ -27,6 +27,7 @@
 		512DF0FC23F93F4B9179A768 /* AlgorithmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 113152E71A75D52E618F888A /* AlgorithmTests.swift */; };
 		5274970AD6E4F1042C231959 /* PreviewGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31F02865B0D3F2C546B8DF8 /* PreviewGeometry.swift */; };
 		59E29AAE2CC618995A65F450 /* CropMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82162ED07A703ACD7AB2124B /* CropMapper.swift */; };
+		5B82E4753B8B5F6E70C7B115 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */; };
 		5C97EBDD879CC2651B35AA6B /* CameraLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */; };
 		66BA5D82F0365EA73835B136 /* ShotSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6464F5B356F6664FF91D4DEE /* ShotSize.swift */; };
 		6A2EA85160B26DD5224F06CC /* PhotoEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B8D5BBF53FAC6AEB1806FC0 /* PhotoEditorScreen.swift */; };
@@ -87,6 +88,7 @@
 		1BF7203C7E23D5103BA482D9 /* GeometryFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryFeatures.swift; sourceTree = "<group>"; };
 		1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchEditorScreen.swift; sourceTree = "<group>"; };
 		20F41F558EC05906DA35DB71 /* LibraryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScreen.swift; sourceTree = "<group>"; };
+		2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		28189CC4DC44D3852945930F /* ShotStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotStats.swift; sourceTree = "<group>"; };
 		2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPose.swift; sourceTree = "<group>"; };
 		2F4E154B3539B1DD2DF481E0 /* CropVariant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropVariant.swift; sourceTree = "<group>"; };
@@ -222,6 +224,7 @@
 			isa = PBXGroup;
 			children = (
 				6E6F80670F0269FDC5E1CA86 /* Info.plist */,
+				2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */,
 				42381DE46F6BCDE709AAA068 /* App */,
 				C43F7DE6A79CF8F8EB5962A6 /* Camera */,
 				176D962ACB569552CFF0A960 /* Core */,
@@ -324,6 +327,7 @@
 			buildConfigurationList = BE95ACC7EE499BCD04A55422 /* Build configuration list for PBXNativeTarget "ShotKit" */;
 			buildPhases = (
 				EFF8D79D66DB070AF1AA8678 /* Sources */,
+				89D6EDD1B9AB591B47B9C9D2 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -370,6 +374,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		89D6EDD1B9AB591B47B9C9D2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B82E4753B8B5F6E70C7B115 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0DCD2AC4551C8ED702AE862F /* Sources */ = {

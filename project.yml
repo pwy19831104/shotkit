@@ -21,6 +21,10 @@ targets:
     platform: iOS
     sources:
       - path: ShotKit
+        excludes:
+          - PrivacyInfo.xcprivacy
+      - path: ShotKit/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cloud.shotkit.app

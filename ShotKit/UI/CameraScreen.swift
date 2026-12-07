@@ -14,6 +14,7 @@ struct CameraScreen: View {
     @State private var showLibrary = false
     @State private var showCompositions = false
     @State private var showDiagnostics = false
+    @AppStorage("shotkit.onboarding.done") private var onboardingDone = false
 
     var body: some View {
         ZStack {
@@ -125,6 +126,37 @@ struct CameraScreen: View {
                         .position(point)
                         .transition(.scale(scale: 1.2).combined(with: .opacity))
                         .allowsHitTesting(false)
+                }
+
+                // 首次启动引导
+                if !onboardingDone {
+                    VStack(spacing: 10) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(Color.accentGold)
+                        Text("对准人物或风景")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                        Text("大师自动识别主体、选景别、调曝光\n构图完成后按下快门即可")
+                            .font(.system(size: 12))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white.opacity(0.7))
+                        Button("开始创作") {
+                            withAnimation(.easeOut(duration: 0.25)) {
+                                onboardingDone = true
+                            }
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.accentGold)
+                        .foregroundStyle(.black)
+                        .font(.system(size: 14, weight: .semibold))
+                    }
+                    .padding(24)
+                    .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 20))
+                    .padding(.horizontal, 44)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
                 }
 
                 // AE/AF 锁定徽标
