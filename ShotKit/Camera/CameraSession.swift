@@ -1,0 +1,425 @@
+import AVFoundation
+import Combine
+import Photos
+import UIKit
+
+struct CameraHUD: Equatable {
+    var shutter = "—"
+    var iso = "—"
+    var aperture = "—"
+    var ev = "0.0"
+}
+
+struct CapturedPhoto: Identifiable {
+    let id = UUID()
+    let image: UIImage
+    let caption: String
+}
+
+enum CameraFailure: LocalizedError {
+    case noDevice
+    case configuration(String)
+    case capture(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noDevice: "没有找到可用相机（模拟器不支持拍照）"
+        case .configuration(let message): message
+        case .capture(let message): message
+        }
+    }
+}
+
+final class CameraSession: NSObject, ObservableObject {
+    let session = AVCaptureSession()
+
+    @Published private(set) var permission: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
+    @Published private(set) var hasCamera = false
+    @Published private(set) var isRunning = false
+    @Published private(set) var currentZoom: CGFloat = 1
+    @Published private(set) var minZoom: CGFloat = 1
+    @Published private(set) var maxZoom: CGFloat = 5
+    @Published private(set) var analysisSize = CGSize(width: 1080, height: 1920)
+    @Published private(set) var hud = CameraHUD()
+    @Published private(set) var isCapturing = false
+    @Published private(set) var captureCount = 0
+    @Published var lastCapture: CapturedPhoto?
+    @Published var lastError: String?
+
+    var onAnalysis: ((FrameAnalysis) -> Void)?
+
+    private let sessionQueue = DispatchQueue(label: "cloud.shotkit.session")
+    private let videoQueue = DispatchQueue(label: "cloud.shotkit.video", qos: .userInitiated)
+    private let analyzer = CompositionAnalyzer()
+    private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+
+    private var device: AVCaptureDevice?
+    private weak var previewLayer: AVCaptureVideoPreviewLayer?
+    private var zoomObservation: NSKeyValueObservation?
+    private var hudTimer: Timer?
+    private var configured = false
+    private var lastAnalysisTime: CFAbsoluteTime = 0
+    private var pendingRequest: CaptureRequest?
+
+    private struct CaptureRequest {
+        var plan: CropPlan?
+        var aspect: AspectRatio
+        var look: LookPreset
+        var analysisAspect: CGFloat
+
+        var caption: String {
+            if plan != nil {
+                return "\(aspect.title) · 已按大师构图裁切"
+            }
+            return "原始画面"
+        }
+    }
+
+    override init() {
+        super.init()
+        permission = AVCaptureDevice.authorizationStatus(for: .video)
+    }
+
+    deinit {
+        zoomObservation?.invalidate()
+        hudTimer?.invalidate()
+        if session.isRunning {
+            session.stopRunning()
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            permission = .authorized
+            configureAndRun()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.permission = AVCaptureDevice.authorizationStatus(for: .video)
+                    if granted { self.configureAndRun() }
+                }
+            }
+        default:
+            permission = AVCaptureDevice.authorizationStatus(for: .video)
+        }
+    }
+
+    func stop() {
+        hudTimer?.invalidate()
+        hudTimer = nil
+        sessionQueue.async { [weak self] in
+            guard let self, self.session.isRunning else { return }
+            self.session.stopRunning()
+            DispatchQueue.main.async { self.isRunning = false }
+        }
+    }
+
+    private func configureAndRun() {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            if !self.configured {
+                do {
+                    try self.configure()
+                } catch {
+                    DispatchQueue.main.async { self.lastError = error.localizedDescription }
+                    return
+                }
+            }
+            if !self.session.isRunning {
+                self.session.startRunning()
+            }
+            DispatchQueue.main.async {
+                self.isRunning = self.session.isRunning
+                self.startHUD()
+            }
+        }
+    }
+
+    private func configure() throws {
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = .hd1920x1080
+
+        guard let device = Self.preferredDevice() else { throw CameraFailure.noDevice }
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else {
+            throw CameraFailure.configuration("无法添加相机输入")
+        }
+        session.addInput(input)
+        self.device = device
+
+        guard session.canAddOutput(photoOutput) else {
+            throw CameraFailure.configuration("无法添加拍照输出")
+        }
+        session.addOutput(photoOutput)
+        photoOutput.maxPhotoQualityPrioritization = .quality
+        if let largest = device.activeFormat.supportedMaxPhotoDimensions.max(by: {
+            Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height)
+        }) {
+            photoOutput.maxPhotoDimensions = largest
+        }
+
+        videoOutput.videoSettings = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        ]
+        videoOutput.alwaysDiscardsLateVideoFrames = true
+        guard session.canAddOutput(videoOutput) else {
+            throw CameraFailure.configuration("无法添加预览分析输出")
+        }
+        session.addOutput(videoOutput)
+        videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+
+        let observation = device.observe(\.videoZoomFactor, options: [.new]) { [weak self] _, change in
+            guard let value = change.newValue else { return }
+            DispatchQueue.main.async { self?.currentZoom = value }
+        }
+        zoomObservation = observation
+
+        let minFactor = device.minAvailableVideoZoomFactor
+        let maxFactor = min(device.maxAvailableVideoZoomFactor, 10)
+        let exposureOffset = device.exposureTargetOffset
+        let aperture = device.lensAperture
+
+        try device.lockForConfiguration()
+        if device.isExposurePointOfInterestSupported {
+            device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
+            device.exposureMode = .continuousAutoExposure
+        }
+        device.unlockForConfiguration()
+
+        configured = true
+
+        DispatchQueue.main.async {
+            self.hasCamera = true
+            self.minZoom = minFactor
+            self.maxZoom = maxFactor
+            self.hud = CameraHUD(shutter: "—", iso: "—",
+                                 aperture: String(format: "f/%.1f", aperture),
+                                 ev: String(format: "%+.1f", exposureOffset))
+        }
+    }
+
+    private static func preferredDevice() -> AVCaptureDevice? {
+        let types: [AVCaptureDevice.DeviceType] = [
+            .builtInTripleCamera,
+            .builtInDualWideCamera,
+            .builtInDualCamera,
+            .builtInWideAngleCamera
+        ]
+        for type in types {
+            if let device = AVCaptureDevice.default(type, for: .video, position: .back) {
+                return device
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Preview / controls
+
+    func attach(previewLayer: AVCaptureVideoPreviewLayer) {
+        self.previewLayer = previewLayer
+    }
+
+    func setZoom(_ factor: CGFloat, animated: Bool) {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.device else { return }
+            let target = factor.clamped(to: device.minAvailableVideoZoomFactor...device.maxAvailableVideoZoomFactor)
+            do {
+                try device.lockForConfiguration()
+                if animated {
+                    device.ramp(toVideoZoomFactor: target, withRate: 8)
+                } else {
+                    device.videoZoomFactor = target
+                }
+                device.unlockForConfiguration()
+            } catch {
+                // 相机被其他 App 占用时可能失败，静默忽略。
+            }
+        }
+    }
+
+    func setExposureBias(_ bias: Float) {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.device else { return }
+            do {
+                try device.lockForConfiguration()
+                device.setExposureTargetBias(bias, completionHandler: nil)
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    func focus(at viewPoint: CGPoint, in geometry: PreviewGeometry) {
+        guard let layer = previewLayer else { return }
+        let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: viewPoint)
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.device else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = devicePoint
+                    device.focusMode = .autoFocus
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = devicePoint
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    private func startHUD() {
+        hudTimer?.invalidate()
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, let device = self.device else { return }
+            self.hud = CameraHUD(
+                shutter: Self.shutterString(device.exposureDuration),
+                iso: "\(Int(device.iso.rounded()))",
+                aperture: String(format: "f/%.1f", device.lensAperture),
+                ev: String(format: "%+.1f", device.exposureTargetOffset)
+            )
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hudTimer = timer
+    }
+
+    private static func shutterString(_ duration: CMTime) -> String {
+        let seconds = CMTimeGetSeconds(duration)
+        guard seconds > 0, seconds.isFinite else { return "—" }
+        if seconds >= 1 { return String(format: "%.1fs", seconds) }
+        return "1/\(Int((1 / seconds).rounded()))"
+    }
+
+    // MARK: - Capture
+
+    func capture(plan: CropPlan?, aspect: AspectRatio, look: LookPreset) {
+        guard !isCapturing else { return }
+        isCapturing = true
+
+        let request = CaptureRequest(plan: plan,
+                                     aspect: aspect,
+                                     look: look,
+                                     analysisAspect: max(analysisSize.width, 1) / max(analysisSize.height, 1))
+
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            guard self.photoOutput.connection(with: .video) != nil else {
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "相机还没准备好，稍等一下"
+                }
+                return
+            }
+            self.pendingRequest = request
+            let settings = AVCapturePhotoSettings()
+            settings.photoQualityPrioritization = .quality
+            self.photoOutput.capturePhoto(with: settings, delegate: self)
+        }
+    }
+
+    private func finishCapture(_ image: UIImage, request: CaptureRequest?) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let normalized = PhotoProcessor.normalized(image)
+            let rendered = PhotoProcessor.render(
+                image: normalized,
+                crop: request?.plan?.rect,
+                analysisAspect: request?.analysisAspect ?? 0.5625,
+                aspect: request?.aspect ?? .fourFive,
+                look: request?.look ?? .natural
+            )
+            guard let rendered else {
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "照片处理失败"
+                }
+                return
+            }
+            self.save(rendered, caption: request?.caption ?? "成片")
+        }
+    }
+
+    private func save(_ image: UIImage, caption: String) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
+            guard let self else { return }
+            guard status == .authorized || status == .limited else {
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "没有相册写入权限，去设置里打开"
+                }
+                return
+            }
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(from: image)
+            } completionHandler: { success, error in
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    if success {
+                        self.lastCapture = CapturedPhoto(image: image, caption: caption)
+                        self.captureCount += 1
+                    } else {
+                        self.lastError = error?.localizedDescription ?? "保存失败"
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Video frames
+
+extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput,
+                       didOutput sampleBuffer: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now - lastAnalysisTime > 0.12 else { return } // ≈8 fps，够用且省电
+        lastAnalysisTime = now
+
+        let upright = CGSize(width: CVPixelBufferGetHeight(buffer),
+                             height: CVPixelBufferGetWidth(buffer))
+
+        analyzer.submit(buffer, orientation: .right) { [weak self] analysis in
+            guard let self else { return }
+            if self.analysisSize != upright {
+                self.analysisSize = upright
+            }
+            self.onAnalysis?(analysis)
+        }
+    }
+}
+
+// MARK: - Photo capture
+
+extension CameraSession: AVCapturePhotoCaptureDelegate {
+    func photoOutput(_ output: AVCapturePhotoOutput,
+                     didFinishProcessingPhoto photo: AVCapturePhoto,
+                     error: Error?) {
+        let request = pendingRequest
+        pendingRequest = nil
+
+        if let error {
+            DispatchQueue.main.async {
+                self.isCapturing = false
+                self.lastError = "拍摄失败：\(error.localizedDescription)"
+            }
+            return
+        }
+        guard let data = photo.fileDataRepresentation(), let image = UIImage(data: data) else {
+            DispatchQueue.main.async {
+                self.isCapturing = false
+                self.lastError = "找不到照片数据"
+            }
+            return
+        }
+        finishCapture(image, request: request)
+    }
+}

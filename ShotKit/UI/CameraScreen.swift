@@ -1,0 +1,415 @@
+import SwiftUI
+import UIKit
+
+struct CameraScreen: View {
+    @ObservedObject var camera: CameraSession
+    @ObservedObject var director: MasterDirector
+
+    @State private var focusReticle: CGPoint?
+    @State private var showReticle = false
+    @State private var flash = false
+    @State private var pinchBaseZoom: CGFloat?
+    @State private var recentPhoto: CapturedPhoto?
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if camera.hasCamera {
+                viewfinder
+                chrome
+            } else if camera.permission == .denied || camera.permission == .restricted {
+                PermissionView()
+            } else {
+                CameraLoadingView(error: camera.lastError)
+            }
+
+            if flash {
+                Color.white.opacity(0.75).ignoresSafeArea().allowsHitTesting(false)
+            }
+        }
+        .statusBarHidden()
+        .preferredColorScheme(.dark)
+        .onChange(of: camera.isCapturing) { _, capturing in
+            guard capturing else { return }
+            flash = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+                withAnimation(.easeOut(duration: 0.24)) { flash = false }
+            }
+        }
+        .onChange(of: camera.captureCount) { _, _ in
+            recentPhoto = camera.lastCapture
+        }
+        .alert("提示", isPresented: errorBinding) {
+            Button("好", role: .cancel) { camera.lastError = nil }
+        } message: {
+            Text(camera.lastError ?? "")
+        }
+        .fullScreenCover(item: $camera.lastCapture) { photo in
+            ReviewScreen(photo: photo) { camera.lastCapture = nil }
+        }
+    }
+
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { camera.lastError != nil },
+                set: { if !$0 { camera.lastError = nil } })
+    }
+
+    // MARK: - Viewfinder
+
+    private var viewfinder: some View {
+        GeometryReader { proxy in
+            let geometry = PreviewGeometry(viewSize: proxy.size, analysisSize: camera.analysisSize)
+
+            ZStack {
+                CameraPreview(camera: camera)
+
+                OverlayCanvas(analysis: director.analysis,
+                              plan: director.autoFraming ? director.cropPlan : nil,
+                              geometry: geometry)
+
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(coordinateSpace: .local) { point in
+                        camera.focus(at: point, in: geometry)
+                        focusReticle = point
+                        withAnimation(.easeOut(duration: 0.16)) { showReticle = true }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                            withAnimation(.easeOut(duration: 0.2)) { showReticle = false }
+                        }
+                    }
+                    .simultaneousGesture(
+                        MagnifyGesture()
+                            .onChanged { value in
+                                director.noteManualZoom()
+                                if pinchBaseZoom == nil { pinchBaseZoom = camera.currentZoom }
+                                let base = pinchBaseZoom ?? camera.currentZoom
+                                camera.setZoom(base * value.magnification, animated: false)
+                            }
+                            .onEnded { _ in pinchBaseZoom = nil }
+                    )
+
+                if showReticle, let point = focusReticle {
+                    FocusReticle()
+                        .position(point)
+                        .transition(.scale(scale: 1.2).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .onAppear {
+                director.updateViewport(aspect: proxy.size.width / max(proxy.size.height, 1))
+            }
+            .onChange(of: proxy.size) { _, size in
+                director.updateViewport(aspect: size.width / max(size.height, 1))
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: - Chrome
+
+    private var chrome: some View {
+        VStack(spacing: 10) {
+            topBar
+            Spacer(minLength: 0)
+            hintBar
+            zoomRow
+            bottomBar
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+    }
+
+    private var topBar: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(SceneMode.allCases) { item in
+                            modeChip(item)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                Spacer(minLength: 0)
+                scoreBadge
+            }
+
+            HStack(spacing: 6) {
+                shotBadge
+                Spacer(minLength: 0)
+                parameterHUD
+            }
+        }
+    }
+
+    private func modeChip(_ item: SceneMode) -> some View {
+        let active = director.mode == item
+        return Button {
+            withAnimation(.easeOut(duration: 0.18)) { director.mode = item }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: item.symbol).font(.system(size: 11, weight: .semibold))
+                Text(item.title).font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(active ? Color.black : Color.white.opacity(0.9))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(active ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(active ? 0 : 0.1), lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var scoreBadge: some View {
+        HStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.16), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: CGFloat(director.score) / 100)
+                    .stroke(ScoreColor.color(for: director.score),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 22, height: 22)
+
+            Text("\(director.score)")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text("大师分")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.black.opacity(0.36), in: Capsule())
+    }
+
+    private var parameterHUD: some View {
+        HStack(spacing: 8) {
+            Text(camera.hud.shutter)
+            Text("ISO \(camera.hud.iso)")
+            Text(camera.hud.aperture)
+            Text("\(camera.hud.ev) EV")
+        }
+        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+        .foregroundStyle(.white.opacity(0.5))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    private var shotBadge: some View {
+        HStack(spacing: 6) {
+            Image(systemName: director.shotSize.symbol)
+                .font(.system(size: 11, weight: .semibold))
+            Text("\(director.shotSize.title) · \(director.shotSize.english)")
+                .font(.system(size: 12, weight: .semibold))
+            if let zoom = director.zoomTarget, abs(zoom - camera.currentZoom) > 0.2 {
+                Text(String(format: "→%.1fx", zoom))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.accentGold)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.black.opacity(0.36), in: Capsule())
+    }
+
+    private var hintBar: some View {
+        HStack {
+            if let hint = director.hints.first {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold))
+                    Text(hint).font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.5), in: Capsule())
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.easeOut(duration: 0.2), value: director.hints.first)
+    }
+
+    private var zoomRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                ForEach(zoomSteps, id: \.self) { factor in
+                    Button {
+                        camera.setZoom(factor, animated: true)
+                        director.noteManualZoom()
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        Text(zoomLabel(factor))
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(isActiveZoom(factor) ? Color.accentGold : .white.opacity(0.75))
+                            .frame(width: 42, height: 30)
+                            .background(
+                                Circle()
+                                    .fill(isActiveZoom(factor) ? Color.white.opacity(0.12) : .clear)
+                                    .frame(width: 30, height: 30)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.36), in: Capsule())
+
+            Spacer(minLength: 0)
+
+            Button {
+                director.aspect = director.aspect.next
+            } label: {
+                Text(director.aspect.title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.36), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Button {
+                if let photo = recentPhoto { camera.lastCapture = photo }
+            } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9)
+                        .fill(.white.opacity(0.1))
+                        .frame(width: 48, height: 48)
+                    if let photo = recentPhoto {
+                        Image(uiImage: photo.image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                    } else {
+                        Image(systemName: "photo")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .disabled(recentPhoto == nil)
+
+            Spacer()
+
+            Button(action: shoot) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.9), lineWidth: 3).frame(width: 78, height: 78)
+                    Circle().fill(.white).frame(width: 66, height: 66)
+                    if camera.isCapturing {
+                        ProgressView().tint(.black)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(camera.isCapturing)
+
+            Spacer()
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { director.autoFraming.toggle() }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: director.autoFraming ? "viewfinder.circle.fill" : "viewfinder.circle")
+                        .font(.system(size: 23, weight: .semibold))
+                    Text("大师取景")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .foregroundStyle(director.autoFraming ? Color.accentGold : Color.white.opacity(0.65))
+                .frame(width: 52)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 2)
+    }
+
+    private var zoomSteps: [CGFloat] {
+        let candidates: [CGFloat] = [0.5, 1, 2, 3, 5]
+        let steps = candidates.filter { $0 >= camera.minZoom - 0.01 && $0 <= camera.maxZoom + 0.01 }
+        return steps.isEmpty ? [1] : steps
+    }
+
+    private func zoomLabel(_ factor: CGFloat) -> String {
+        let rounded = (factor * 10).rounded() / 10
+        if rounded == rounded.rounded() { return "\(Int(rounded))x" }
+        return String(format: "%.1fx", rounded)
+    }
+
+    private func isActiveZoom(_ factor: CGFloat) -> Bool {
+        abs(camera.currentZoom - factor) < 0.18
+    }
+
+    private func shoot() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
+                       aspect: director.aspect,
+                       look: director.effectiveMode.look)
+    }
+}
+
+// MARK: - Empty states
+
+struct CameraLoadingView: View {
+    let error: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "camera.aperture")
+                .font(.system(size: 44, weight: .thin))
+                .foregroundStyle(.white.opacity(0.7))
+            if let error {
+                Text(error)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            } else {
+                ProgressView().tint(.white)
+                Text("正在启动相机…")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+        }
+    }
+}
+
+struct PermissionView: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "camera.metering.unknown")
+                .font(.system(size: 46, weight: .thin))
+                .foregroundStyle(.white.opacity(0.75))
+            Text("需要相机权限")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+            Text("ShotKit 用相机实时识别主体、自动裁切景别。照片只在本机处理，不会上传。")
+                .font(.system(size: 14))
+                .foregroundStyle(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 36)
+            Button("去设置打开") {
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white)
+            .foregroundStyle(.black)
+        }
+    }
+}

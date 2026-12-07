@@ -1,0 +1,131 @@
+import CoreImage
+import UIKit
+
+/// 三种成片「味道」。不依赖 LUT 图片，纯 Core Image 链路，首包体最小。
+enum LookPreset: String, CaseIterable, Identifiable {
+    case natural
+    case cinematic
+    case mono
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .natural: "自然"
+        case .cinematic: "电影"
+        case .mono: "黑白"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .natural: "肤色讨喜，高光柔"
+        case .cinematic: "冷暖分离，暗角压边"
+        case .mono: "硬朗层次，纪实感"
+        }
+    }
+}
+
+enum PhotoProcessor {
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    static func render(image: UIImage,
+                       crop: CGRect?,
+                       analysisAspect: CGFloat,
+                       aspect: AspectRatio,
+                       look: LookPreset) -> UIImage? {
+        guard let cgImage = image.cgImage else { return nil }
+        let extent = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
+        var ciImage = CIImage(cgImage: cgImage)
+
+        if let crop, crop.width > 0.02, crop.height > 0.02 {
+            let photoRect = CropMapper.photoRect(for: crop,
+                                                 analysisAspect: analysisAspect,
+                                                 photoAspect: extent.width / extent.height)
+            let pixels = CropMapper.pixels(for: photoRect, in: extent).integral
+            let bounded = pixels.intersection(extent)
+            if bounded.width > 16, bounded.height > 16 {
+                ciImage = ciImage.cropped(to: bounded)
+            }
+        }
+
+        ciImage = applyLook(ciImage, look: look)
+
+        guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
+        return UIImage(cgImage: output, scale: 1, orientation: .up)
+    }
+
+    static func normalized(_ image: UIImage) -> UIImage {
+        guard image.imageOrientation != .up, let cgImage = image.cgImage else { return image }
+        let size = CGSize(width: cgImage.width, height: cgImage.height)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
+    private static func applyLook(_ image: CIImage, look: LookPreset) -> CIImage {
+        var output = image
+        switch look {
+        case .natural:
+            output = output.applyingFilter("CIHighlightShadowAdjust", parameters: [
+                "inputRadius": 2.0,
+                "inputShadowAmount": 0.25,
+                "inputHighlightAmount": 0.9
+            ])
+            output = output.applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 1.05,
+                kCIInputContrastKey: 1.03,
+                kCIInputBrightnessKey: 0.004
+            ])
+            output = output.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 6750, y: 2)
+            ])
+            output = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.1,
+                kCIInputIntensityKey: 0.28
+            ])
+
+        case .cinematic:
+            output = output.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0.0, y: 0.02),
+                "inputPoint1": CIVector(x: 0.25, y: 0.20),
+                "inputPoint2": CIVector(x: 0.5, y: 0.51),
+                "inputPoint3": CIVector(x: 0.75, y: 0.82),
+                "inputPoint4": CIVector(x: 1.0, y: 0.98)
+            ])
+            output = output.applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 1.08,
+                kCIInputContrastKey: 1.05,
+                kCIInputBrightnessKey: -0.005
+            ])
+            output = output.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 6350, y: 4)
+            ])
+            output = output.applyingFilter("CIVignette", parameters: [
+                kCIInputIntensityKey: 0.45,
+                kCIInputRadiusKey: 1.6
+            ])
+            output = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.0,
+                kCIInputIntensityKey: 0.22
+            ])
+
+        case .mono:
+            output = output.applyingFilter("CIPhotoEffectMono")
+            output = output.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: 1.1,
+                kCIInputBrightnessKey: 0.01
+            ])
+            output = output.applyingFilter("CIVignette", parameters: [
+                kCIInputIntensityKey: 0.3,
+                kCIInputRadiusKey: 1.7
+            ])
+        }
+        return output
+    }
+}
