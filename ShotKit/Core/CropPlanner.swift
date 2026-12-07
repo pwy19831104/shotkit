@@ -96,7 +96,10 @@ enum CropPlanner {
         }
 
         var cropHeight = subject.height / max(targetFill, 0.05)
-        cropHeight = cropHeight.clamped(to: (visible.height * 0.30)...visible.height)
+        // 静物/宠物场景保守裁切：最小裁切高度 50%（最大放大 2 倍，而非默认 3.3 倍），
+        // 保留原分辨率细节——用户反馈食物/静物特写放大后清晰度下降。
+        let minCropRatio: CGFloat = (mode == .food || mode == .pet) ? 0.50 : 0.30
+        cropHeight = cropHeight.clamped(to: (visible.height * minCropRatio)...visible.height)
 
         let normalizedRatio = aspect.value / analysisAspect
         var cropWidth = cropHeight * normalizedRatio
