@@ -80,6 +80,9 @@ final class CameraSession: NSObject, ObservableObject {
     /// 会话未就绪时缓存的期望状态，就绪/中断恢复后 drain 回放（对标美摄 desired/applied）。
     private var pendingControls = LatestValueControls()
 
+    /// 渲染熔断器：连续失败降级存原图，成功复位（主线程访问）。
+    private var renderHealth = RenderHealth()
+
     private struct CaptureRequest {
         var plan: CropPlan?
         var aspect: AspectRatio
@@ -88,8 +91,11 @@ final class CameraSession: NSObject, ObservableObject {
         var analysis: FrameAnalysis?
         var mode: SceneMode
         var visible: CGRect
+        /// 熔断降级：跳过裁切/调色，直接存原图。
+        var skipRendering: Bool = false
 
         var caption: String {
+            if skipRendering { return "原图" }
             if plan != nil {
                 return "\(aspect.title) · 已按大师构图裁切"
             }
@@ -401,7 +407,8 @@ final class CameraSession: NSObject, ObservableObject {
                                      analysisAspect: max(analysisSize.width, 1) / max(analysisSize.height, 1),
                                      analysis: analysis,
                                      mode: mode,
-                                     visible: visible)
+                                     visible: visible,
+                                     skipRendering: renderHealth.isOpen)
 
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -447,6 +454,21 @@ final class CameraSession: NSObject, ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let normalized = PhotoProcessor.normalized(image)
+            let context = RenderContext(
+                analysis: request?.analysis ?? FrameAnalysis(),
+                mode: request?.mode ?? .auto,
+                aspect: request?.aspect ?? .fourFive,
+                look: request?.look ?? .natural,
+                analysisAspect: request?.analysisAspect ?? 0.5625,
+                visible: request?.visible ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+            )
+
+            // 熔断降级：跳过渲染直接存原图。
+            if request?.skipRendering == true {
+                self.save(normalized, original: normalized, caption: "原图", context: context)
+                return
+            }
+
             let rendered = PhotoProcessor.render(
                 image: normalized,
                 crop: request?.plan?.rect,
@@ -455,24 +477,18 @@ final class CameraSession: NSObject, ObservableObject {
                 look: request?.look ?? .natural,
                 fusion: fusion
             )
-            guard let rendered else {
-                DispatchQueue.main.async {
-                    self.isCapturing = false
-                    self.lastError = "照片处理失败"
-                }
-                return
+
+            if let rendered {
+                DispatchQueue.main.async { self.renderHealth.recordSuccess() }
+                self.save(rendered,
+                          original: normalized,
+                          caption: request?.caption ?? "成片",
+                          context: context)
+            } else {
+                // 渲染失败：计数熔断 + 回退保存原图（对标美摄渲染失败回退原始输入）。
+                DispatchQueue.main.async { self.renderHealth.recordFailure() }
+                self.save(normalized, original: normalized, caption: "原图", context: context)
             }
-            self.save(rendered,
-                      original: normalized,
-                      caption: request?.caption ?? "成片",
-                      context: RenderContext(
-                        analysis: request?.analysis ?? FrameAnalysis(),
-                        mode: request?.mode ?? .auto,
-                        aspect: request?.aspect ?? .fourFive,
-                        look: request?.look ?? .natural,
-                        analysisAspect: request?.analysisAspect ?? 0.5625,
-                        visible: request?.visible ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-                      ))
         }
     }
 

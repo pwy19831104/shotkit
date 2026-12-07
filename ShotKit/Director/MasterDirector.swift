@@ -35,6 +35,9 @@ final class MasterDirector: ObservableObject {
         didSet { momentDetector.autoCaptureEnabled = autoCaptureEnabled }
     }
 
+    /// 平均分析耗时（EMA），用于设备分级门控。
+    private(set) var averageProcessing: TimeInterval = 0.08
+
     /// 陀螺仪水平（视觉地平线缺失时的兜底）。
     @Published private(set) var motionTilt: CGFloat?
 
@@ -47,9 +50,13 @@ final class MasterDirector: ObservableObject {
         motionTilt = degrees
     }
 
-    /// 大光比场景建议三连拍曝光融合（夜景/逆光）。
+    /// 大光比场景建议三连拍曝光融合（夜景/逆光），且设备能力达标。
     var shouldUseBracket: Bool {
         guard let analysis else { return false }
+        guard DeviceTier.supportsBracket(averageProcessing: averageProcessing,
+                                         thermal: ProcessInfo.processInfo.thermalState) else {
+            return false
+        }
         return ExposureFusion.shouldBracket(analysis, mode: effectiveMode)
     }
 
@@ -110,6 +117,7 @@ final class MasterDirector: ObservableObject {
         // 1. 先去抖，再谈构图。
         let analysis = stabilizer.stabilize(input)
         self.analysis = analysis
+        averageProcessing = averageProcessing * 0.8 + analysis.processingTime * 0.2
 
         let scene = mode == .auto ? Self.detect(analysis) : mode
         effectiveMode = scene

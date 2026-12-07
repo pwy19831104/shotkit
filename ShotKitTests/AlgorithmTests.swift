@@ -1036,3 +1036,69 @@ final class FrameFreshnessTests: XCTestCase {
         XCTAssertFalse(FrameFreshness.isFresh(capturedAt: nil))
     }
 }
+
+// MARK: - v10 设备分级门控 + 渲染熔断
+
+final class DeviceTierTests: XCTestCase {
+    func testNominalAllowsFastDevice() {
+        XCTAssertTrue(DeviceTier.supportsBracket(averageProcessing: 0.10, thermal: .nominal))
+        XCTAssertTrue(DeviceTier.supportsBracket(averageProcessing: 0.30, thermal: .nominal))
+    }
+
+    func testNominalBlocksSlowDevice() {
+        XCTAssertFalse(DeviceTier.supportsBracket(averageProcessing: 0.35, thermal: .nominal))
+    }
+
+    func testSeriousThermalAlwaysBlocks() {
+        XCTAssertFalse(DeviceTier.supportsBracket(averageProcessing: 0.05, thermal: .serious))
+        XCTAssertFalse(DeviceTier.supportsBracket(averageProcessing: 0.05, thermal: .critical))
+    }
+
+    func testFairThermalHasTighterBudget() {
+        XCTAssertTrue(DeviceTier.supportsBracket(averageProcessing: 0.15, thermal: .fair))
+        XCTAssertFalse(DeviceTier.supportsBracket(averageProcessing: 0.25, thermal: .fair))
+    }
+}
+
+final class RenderHealthTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 1_000)
+
+    func testSingleFailureDoesNotTrip() {
+        var health = RenderHealth()
+        health.recordFailure(now: start)
+        health.recordFailure(now: start.addingTimeInterval(1))
+        XCTAssertFalse(health.isOpen)
+        XCTAssertEqual(health.recentFailures, 2)
+    }
+
+    func testThirdFailureTripsBreaker() {
+        var health = RenderHealth()
+        health.recordFailure(now: start)
+        health.recordFailure(now: start.addingTimeInterval(1))
+        let tripped = health.recordFailure(now: start.addingTimeInterval(2))
+        XCTAssertTrue(tripped)
+        XCTAssertTrue(health.isOpen)
+    }
+
+    func testSuccessResetsBreaker() {
+        var health = RenderHealth()
+        health.recordFailure(now: start)
+        health.recordFailure(now: start.addingTimeInterval(1))
+        health.recordFailure(now: start.addingTimeInterval(2))
+        XCTAssertTrue(health.isOpen)
+
+        health.recordSuccess()
+        XCTAssertFalse(health.isOpen)
+        XCTAssertEqual(health.recentFailures, 0)
+    }
+
+    func testWindowExpiryResetsFailureCount() {
+        var health = RenderHealth()
+        health.recordFailure(now: start)
+        health.recordFailure(now: start.addingTimeInterval(1))
+        // 窗口 30s 过期后，失败计数清零，再失败不熔断
+        health.recordFailure(now: start.addingTimeInterval(31))
+        XCTAssertEqual(health.recentFailures, 1)
+        XCTAssertFalse(health.isOpen)
+    }
+}
