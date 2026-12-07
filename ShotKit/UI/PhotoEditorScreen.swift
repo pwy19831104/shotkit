@@ -219,6 +219,12 @@ struct PhotoEditorScreen: View {
                 DispatchQueue.main.async {
                     if success {
                         savedVariants.insert(selected.rawValue)
+                        // 非破坏编辑：原图副本入库，随时可重新构图。
+                        if let context {
+                            CompositionLibrary.shared.add(image: image,
+                                                          aspect: context.aspect,
+                                                          look: look)
+                        }
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }
                 }

@@ -11,6 +11,7 @@ struct CameraScreen: View {
     @State private var pinchBaseZoom: CGFloat?
     @State private var recentPhoto: CapturedPhoto?
     @State private var showLibrary = false
+    @State private var showCompositions = false
 
     var body: some View {
         ZStack {
@@ -53,6 +54,9 @@ struct CameraScreen: View {
         }
         .fullScreenCover(isPresented: $showLibrary) {
             PhotoLibraryFlow { showLibrary = false }
+        }
+        .fullScreenCover(isPresented: $showCompositions) {
+            LibraryScreen { showCompositions = false }
         }
     }
 
@@ -321,6 +325,18 @@ struct CameraScreen: View {
                 showLibrary = true
             } label: {
                 Image(systemName: "photo.on.rectangle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.36), in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showCompositions = true
+            } label: {
+                Image(systemName: "square.stack")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)

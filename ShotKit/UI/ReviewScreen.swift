@@ -121,6 +121,10 @@ struct ReviewScreen: View {
                     if success {
                         savedVariants.insert(selected.rawValue)
                         onChoose(selected)
+                        // 非破坏编辑：原图副本入库，随时可重新构图。
+                        CompositionLibrary.shared.add(image: photo.original,
+                                                      aspect: photo.context.aspect,
+                                                      look: photo.context.look)
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }
                 }

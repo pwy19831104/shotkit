@@ -2,7 +2,7 @@ import CoreImage
 import UIKit
 
 /// 三种成片「味道」。不依赖 LUT 图片，纯 Core Image 链路，首包体最小。
-enum LookPreset: String, CaseIterable, Identifiable {
+enum LookPreset: String, CaseIterable, Identifiable, Codable {
     case natural
     case cinematic
     case film

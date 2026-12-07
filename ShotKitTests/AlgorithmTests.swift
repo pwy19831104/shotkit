@@ -1242,3 +1242,73 @@ final class NewLookTests: XCTestCase {
         XCTAssertEqual(film!.size.height, 600)
     }
 }
+
+// MARK: - v13 非破坏编辑
+
+final class CompositionLibraryTests: XCTestCase {
+    private func makeTempLibrary() -> (CompositionLibrary, URL) {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("shotkit-test-\(UUID().uuidString)")
+        return (CompositionLibrary(directory: dir), dir)
+    }
+
+    private func makeImage() -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: 300, height: 400), format: format).image { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 300, height: 400))
+        }
+    }
+
+    func testAddLoadDeleteRoundTrip() {
+        let (library, _) = makeTempLibrary()
+        let image = makeImage()
+
+        let record = library.add(image: image, aspect: .fourFive, look: .film)
+        XCTAssertNotNil(record)
+        XCTAssertEqual(library.records().count, 1)
+        XCTAssertEqual(record!.aspect, .fourFive)
+        XCTAssertEqual(record!.look, .film)
+
+        let loaded = library.loadImage(for: record!)
+        XCTAssertNotNil(loaded)
+        XCTAssertEqual(loaded!.size.width, 300)
+
+        let thumb = library.thumbnail(for: record!)
+        XCTAssertNotNil(thumb)
+
+        library.delete(record!)
+        XCTAssertTrue(library.records().isEmpty)
+        XCTAssertNil(library.loadImage(for: record!))
+    }
+
+    func testRecordsSortedNewestFirst() {
+        let (library, _) = makeTempLibrary()
+        let image = makeImage()
+
+        guard let older = library.add(image: image, aspect: .oneOne, look: .mono) else {
+            XCTFail("add 失败")
+            return
+        }
+        Thread.sleep(forTimeInterval: 0.05)
+        guard let newer = library.add(image: image, aspect: .threeFour, look: .noir) else {
+            XCTFail("add 失败")
+            return
+        }
+
+        let records = library.records()
+        XCTAssertEqual(records.first?.id, newer.id)
+        XCTAssertEqual(records.last?.id, older.id)
+    }
+
+    func testReloadFromDiskPersists() {
+        let (library, dir) = makeTempLibrary()
+        _ = library.add(image: makeImage(), aspect: .fourFive, look: .natural)
+
+        // 新实例从同一目录读取
+        let reloaded = CompositionLibrary(directory: dir)
+        XCTAssertEqual(reloaded.records().count, 1)
+    }
+}

@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// 输出画幅。数值均为「宽 / 高」，因此竖拍时都小于 1。
-enum AspectRatio: String, CaseIterable, Identifiable {
+enum AspectRatio: String, CaseIterable, Identifiable, Codable {
     case fourFive
     case threeFour
     case twoThree

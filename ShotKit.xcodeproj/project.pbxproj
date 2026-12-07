@@ -28,6 +28,7 @@
 		66BA5D82F0365EA73835B136 /* ShotSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6464F5B356F6664FF91D4DEE /* ShotSize.swift */; };
 		6A2EA85160B26DD5224F06CC /* PhotoEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B8D5BBF53FAC6AEB1806FC0 /* PhotoEditorScreen.swift */; };
 		73B972D4B0F7551FA41ED0B7 /* CameraSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BB7AA0DD8005B788C2406E /* CameraSession.swift */; };
+		742001E072BC00FB2B94805D /* LibraryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20F41F558EC05906DA35DB71 /* LibraryScreen.swift */; };
 		7491CC40A4A6A1BA346BD56B /* DeviceTier.swift in Sources */ = {isa = PBXBuildFile; fileRef = F05878929A423C62D6E58F80 /* DeviceTier.swift */; };
 		7AAC450A348E53F9FCEC8AE4 /* MotionTilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9EA76AF76DA07B16C70540 /* MotionTilt.swift */; };
 		7C452508DE08AA946D29149D /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADB9EA619EEB4D577884466 /* CoreTests.swift */; };
@@ -48,6 +49,7 @@
 		DFBF8B47AA1137EA6AE7A3F9 /* BodyPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */; };
 		E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */; };
 		E5606FE43E352EDA679E05B8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33AA11241BBB2E9ED14DDCDB /* Theme.swift */; };
+		ECFC047B8EC55CFD20E61E9E /* CompositionLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */; };
 		F0D0733983B8BAB614A32DA6 /* CropPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F8BDE8C132626D21363CA6F /* CropPlanner.swift */; };
 		FF4D9EA1054E59FFE93A5518 /* StaticPhotoAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B9C2A46DC34542D7644945 /* StaticPhotoAnalyzer.swift */; };
 /* End PBXBuildFile section */
@@ -69,6 +71,7 @@
 		1B0032FA8CBBF5DEB6ABF75D /* OverlayCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayCanvas.swift; sourceTree = "<group>"; };
 		1BF7203C7E23D5103BA482D9 /* GeometryFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryFeatures.swift; sourceTree = "<group>"; };
 		1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchEditorScreen.swift; sourceTree = "<group>"; };
+		20F41F558EC05906DA35DB71 /* LibraryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScreen.swift; sourceTree = "<group>"; };
 		2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPose.swift; sourceTree = "<group>"; };
 		2F4E154B3539B1DD2DF481E0 /* CropVariant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropVariant.swift; sourceTree = "<group>"; };
 		33AA11241BBB2E9ED14DDCDB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -82,6 +85,7 @@
 		50F785E46EF2C271551A994B /* MasterDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterDirector.swift; sourceTree = "<group>"; };
 		54B499AC8E1D49F9209E0A20 /* ShotKitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotKitApp.swift; sourceTree = "<group>"; };
 		54FF392431F6453FBE8677E6 /* PreferenceLearner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferenceLearner.swift; sourceTree = "<group>"; };
+		5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionLibrary.swift; sourceTree = "<group>"; };
 		64447D862EF81059014E9495 /* VariantRendering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantRendering.swift; sourceTree = "<group>"; };
 		6464F5B356F6664FF91D4DEE /* ShotSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotSize.swift; sourceTree = "<group>"; };
 		6C9EA76AF76DA07B16C70540 /* MotionTilt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionTilt.swift; sourceTree = "<group>"; };
@@ -118,6 +122,7 @@
 				1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */,
 				7EB8BB75AD3BD517497182E4 /* BeforeAfterPreview.swift */,
 				41E1C232E345F1232F5021C8 /* CameraScreen.swift */,
+				20F41F558EC05906DA35DB71 /* LibraryScreen.swift */,
 				1B0032FA8CBBF5DEB6ABF75D /* OverlayCanvas.swift */,
 				7B8D5BBF53FAC6AEB1806FC0 /* PhotoEditorScreen.swift */,
 				78BF76CB8F47E75CB0DEBDCE /* ReviewScreen.swift */,
@@ -135,6 +140,7 @@
 				CFA34411B77F65AF24DEF382 /* BatchProcessor.swift */,
 				2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */,
 				3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */,
+				5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */,
 				CACCBA587203E45530589BD2 /* CompositionRules.swift */,
 				82162ED07A703ACD7AB2124B /* CropMapper.swift */,
 				3F8BDE8C132626D21363CA6F /* CropPlanner.swift */,
@@ -330,6 +336,7 @@
 				9F9524DBA661618F931DC485 /* CameraScreen.swift in Sources */,
 				73B972D4B0F7551FA41ED0B7 /* CameraSession.swift in Sources */,
 				C97B42FEED297DA8557A87D2 /* CompositionAnalyzer.swift in Sources */,
+				ECFC047B8EC55CFD20E61E9E /* CompositionLibrary.swift in Sources */,
 				2898091D7AAF1BC1B30EEE00 /* CompositionRules.swift in Sources */,
 				59E29AAE2CC618995A65F450 /* CropMapper.swift in Sources */,
 				F0D0733983B8BAB614A32DA6 /* CropPlanner.swift in Sources */,
@@ -341,6 +348,7 @@
 				4F8C8711C4E8081B08616434 /* GeometryFeatures.swift in Sources */,
 				C4CAF56265DA17D2D9831ADA /* GroupFraming.swift in Sources */,
 				AE4D80744D0DE9A1189D654C /* HorizonLocator.swift in Sources */,
+				742001E072BC00FB2B94805D /* LibraryScreen.swift in Sources */,
 				8A2B9A032F074AA6D8175252 /* MasterDirector.swift in Sources */,
 				E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */,
 				7AAC450A348E53F9FCEC8AE4 /* MotionTilt.swift in Sources */,
