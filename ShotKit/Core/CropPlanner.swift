@@ -7,6 +7,8 @@ struct CropPlan: Equatable {
     var shotSize: ShotSize
     var confidence: CGFloat
     var subjectIsFace: Bool
+    /// 主体贴住裁切框边缘（再退一点会更好）。
+    var edgeClipped: Bool = false
 
     var areaFraction: CGFloat {
         rect.width * rect.height
@@ -26,24 +28,53 @@ enum CropPlanner {
         }
 
         let face = analysis.face
-        let body = analysis.person ?? analysis.salient
-        let useFace = mode.prefersFace && face != nil
+        let poseExtent = analysis.bodyPose?.extent
+        let body = analysis.person ?? poseExtent ?? analysis.salient
+
+        // 整身都在画面里、且 4:5 装得下时，不硬切半身。
+        let fullBodyPortrait: Bool = {
+            guard mode.prefersFace,
+                  let pose = analysis.bodyPose,
+                  pose.isFullBody,
+                  let extent = poseExtent else { return false }
+            return extent.height > 0.32 && extent.height < 0.72
+        }()
+
         let subject: CGRect?
-        if useFace {
+        let isFace: Bool
+        let targetFill: CGFloat
+
+        if fullBodyPortrait, let poseExtent {
+            subject = poseExtent
+            isFace = false
+            targetFill = 0.80
+        } else if mode.prefersFace, let face {
             subject = face
+            isFace = true
+            targetFill = mode.targetFaceFill
         } else if let body {
             subject = body
-        } else {
+            isFace = false
+            targetFill = mode.targetBodyFill
+        } else if let face {
             subject = face
+            isFace = true
+            targetFill = mode.targetFaceFill
+        } else {
+            subject = nil
+            isFace = false
+            targetFill = 0
         }
 
         guard let subject, subject.width > 0.01, subject.height > 0.01 else {
-            let rect = centerCrop(aspect: aspect.value, visible: visible, analysisAspect: analysisAspect)
+            let preferSky = analysis.salient.map { $0.midY < (analysis.horizonRow ?? 0.5) } ?? false
+            let rect = centerCrop(aspect: aspect.value,
+                                  visible: visible,
+                                  analysisAspect: analysisAspect,
+                                  horizonRow: analysis.horizonRow,
+                                  preferSky: preferSky)
             return CropPlan(rect: rect, shotSize: .wideShot, confidence: 0.15, subjectIsFace: false)
         }
-
-        let isFace = subject == face
-        let targetFill = isFace ? mode.targetFaceFill : mode.targetBodyFill
 
         var cropHeight = subject.height / max(targetFill, 0.05)
         cropHeight = cropHeight.clamped(to: (visible.height * 0.30)...visible.height)
@@ -55,17 +86,16 @@ enum CropPlanner {
             cropHeight = (cropWidth / normalizedRatio).clamped(to: 0...visible.height)
         }
 
-        // 水平：人像居中；环境类给主体留出「看向空间」。
-        var originX: CGFloat
-        if isFace || mode == .portrait || mode == .auto {
-            originX = subject.midX - cropWidth / 2
-        } else {
-            originX = subject.midX - cropWidth * 0.40
+        // 视线留白：脸看向哪边，就在哪边多留空间。
+        var anchor: CGFloat = (isFace || mode == .portrait || mode == .auto) ? 0.5 : 0.42
+        if isFace, let yaw = analysis.faceYaw, abs(yaw) > 0.22 {
+            anchor = yaw > 0 ? 0.42 : 0.58
         }
+        var originX = subject.midX - cropWidth * anchor
 
-        // 垂直：头顶留白。人像 10%，环境类 12%。
-        let headroom: CGFloat = isFace ? 0.10 : 0.12
-        var originY: CGFloat = subject.minY - cropHeight * headroom
+        // 垂直：头顶留白。全身人像 8%，人像 10%，环境 12%。
+        let headroom: CGFloat = fullBodyPortrait ? 0.08 : (isFace ? 0.10 : 0.12)
+        var originY = subject.minY - cropHeight * headroom
 
         originX = originX.clamped(to: visible.minX...max(visible.minX, visible.maxX - cropWidth))
         originY = originY.clamped(to: visible.minY...max(visible.minY, visible.maxY - cropHeight))
@@ -74,14 +104,32 @@ enum CropPlanner {
             .intersection(visible)
 
         let fill = subject.height / max(rect.height, 0.01)
-        let shot = ShotSize.from(fill: fill, isFace: isFace)
-        let confidence = clamp01(subject.height / max(visible.height * 0.45, 0.01))
+        var shot = ShotSize.from(fill: fill, isFace: isFace)
+        if let pose = analysis.bodyPose,
+           let poseShot = PoseFraming.shotSize(pose: pose, crop: rect, face: face) {
+            shot = poseShot
+        }
 
-        return CropPlan(rect: rect, shotSize: shot, confidence: max(0.2, confidence), subjectIsFace: isFace)
+        let marginX = rect.width * 0.012
+        let marginY = rect.height * 0.012
+        let edgeClipped = subject.minX < rect.minX + marginX
+            || subject.maxX > rect.maxX - marginX
+            || subject.maxY > rect.maxY - marginY
+
+        let confidence = clamp01(subject.height / max(visible.height * 0.45, 0.01))
+        return CropPlan(rect: rect,
+                        shotSize: shot,
+                        confidence: max(0.2, confidence),
+                        subjectIsFace: isFace,
+                        edgeClipped: edgeClipped)
     }
 
-    /// 没有主体时，按画幅居中裁切。
-    static func centerCrop(aspect: CGFloat, visible: CGRect, analysisAspect: CGFloat) -> CGRect {
+    /// 没有主体时，按画幅居中裁切；有地平线时放到上/下三分线。
+    static func centerCrop(aspect: CGFloat,
+                           visible: CGRect,
+                           analysisAspect: CGFloat,
+                           horizonRow: CGFloat? = nil,
+                           preferSky: Bool = false) -> CGRect {
         guard aspect > 0, analysisAspect > 0 else { return visible }
         let ratio = aspect / analysisAspect
         var width = visible.width
@@ -90,8 +138,16 @@ enum CropPlanner {
             height = visible.height
             width = height * ratio
         }
+
+        var y = visible.midY - height / 2
+        if let horizonRow {
+            let target: CGFloat = preferSky ? 0.62 : 0.36
+            y = horizonRow - height * target
+        }
+        y = y.clamped(to: visible.minY...max(visible.minY, visible.maxY - height))
+
         return CGRect(x: visible.midX - width / 2,
-                      y: visible.midY - height / 2,
+                      y: y,
                       width: width,
                       height: height)
     }

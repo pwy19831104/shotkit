@@ -2,20 +2,24 @@
 
 打开即拍。App 实时识别主体（人脸 / 人体 / 显著区域 / 地平线），自动决定**景别、焦距、曝光倾向和裁切框**，快门后按大师构图裁切成片。
 
-当前是可运行的 v0，纯 SwiftUI + AVFoundation + Vision，无第三方依赖。
+当前是可运行的 v0（算法 v2），纯 SwiftUI + AVFoundation + Vision，无第三方依赖。算法清单与进度见 [docs/algorithm.md](docs/algorithm.md)。
 
 ## 已实现
 
 | 能力 | 说明 |
 |---|---|
-| 实时构图分析 | Vision：人脸、人体、显著主体、地平线 + Y 平面亮度统计，约 8 fps |
-| 自动景别 | 按「主体高度 / 目标占比」反推大特写→远景，显示中英文景别 |
+| 实时构图分析 | Vision：人脸、15 关节姿态、显著主体、地平线 + 亮度/裁切/锐度/行剖面，约 8 fps |
+| 时序稳定 | 人脸/人体框 EMA + 短暂丢失保持 + 大跳变直接切换，取景框不抖 |
+| 自动景别 | 按「裁切线切到哪一节」判定全身/半身/特写，显示中英文景别 |
 | 大师取景框 | 实时画出最终成片裁切框，框外压暗，所见即所得 |
-| 自动变焦 | 裁切过狠时先平滑拉焦距（人像最高 2.8x），再裁切；手动变焦后 6 秒不抢镜头 |
+| 视线留白 | 按人脸 yaw 把人放到 0.42/0.58，看向侧多留空间 |
+| 地平线三分 | 行亮度剖面找地平线，放在 0.36/0.62，而不是居中 |
+| 自动变焦 | 裁切过狠时先平滑拉焦距；死区 + 持续误差 + 冷却，不拉风箱 |
+| 主体测光 | 脸部 ROI 亮度 + 高光裁切保护，1.2s 限速、半步逼近 |
 | 场景模式 | 自动 / 人像 / 风景 / 街拍 / 夜景，各自一套主体占比、画幅、曝光补偿、成片风格 |
-| 大师分 + 提示 | 构图/曝光/水平/画质损失综合评分；给出「靠近一点」「手机端平」等短提示 |
+| 大师分 + 提示 | 构图/曝光/水平/锐度/贴边/关节裁切/画质损失综合评分；提示按严重度排序 |
 | 参数 HUD | 实时显示快门、ISO、光圈、EV |
-| 对焦与测光 | 点按对焦，捏合变焦，模式切换自动设置曝光补偿 |
+| 对焦与测光 | 点按对焦，捏合变焦；场景切换自动给曝光基准 |
 | 成片管线 | Core Image 裁切 + 三种 look（自然 / 电影 / 黑白）→ 写入相册 |
 | 回看 | 成片预览 + 画幅说明 |
 
@@ -36,20 +40,23 @@
 ShotKit/
   App/        入口与装配（相机 ↔ 导演）
   Camera/     AVCaptureSession、预览层、拍照、Core Image 成片
-  Vision/     CompositionAnalyzer：人脸/人体/显著性/地平线/亮度
-  Director/   MasterDirector：景别、裁切、变焦、评分（纯逻辑）
-  Core/       几何与规则：CropPlanner / CompositionRules / CropMapper / PreviewGeometry
+  Vision/     CompositionAnalyzer：人脸/人体/姿态/显著性/地平线 + 亮度/裁切/锐度
+  Director/   MasterDirector：景别、裁切、曝光、变焦、评分（纯逻辑）
+  Core/       几何与算法：CropPlanner / Stabilizer / ExposureMeter / ZoomAdvisor /
+              BodyPose / HorizonLocator / CompositionRules / CropMapper / PreviewGeometry
   UI/         取景 HUD、叠加层、回看、权限
-ShotKitTests/ 13 个单测（景别、裁切、映射、几何、评分）
+ShotKitTests/ 29 个单测（稳定、测光、变焦、姿态、构图、映射、评分）
 ```
 
 数据流：
 
 ```
 1080p 视频帧
-   → Vision（主体框 / 眼睛 / 地平线 / 亮度）
-   → MasterDirector（裁切框、景别、大师分、提示、变焦请求）
-   → 相机（平滑变焦 / 曝光补偿 / 对焦）
+   → Vision（脸/人体/15 关节/显著区/地平线 + 亮度/裁切/锐度/行剖面）
+   → Stabilizer（去抖/保持/场景切换复位）
+   → MasterDirector（景别、裁切、视线留白、三分地平线、大师分）
+   → ExposureMeter / ZoomAdvisor（限速、死区、半步逼近）
+   → 相机（曝光补偿 / 平滑变焦 / 对焦）
    → 快门 → Core Image（裁切 + look）→ 相册
 ```
 
@@ -72,6 +79,10 @@ xcodebuild -project ShotKit.xcodeproj -scheme ShotKit \
 - [ ] 照片是否全尺寸（`photoOutput.maxPhotoDimensions` 与 activeFormat 的 `supportedMaxPhotoDimensions`）
 - [ ] 预览画面与 Vision 框、裁切框是否严格对齐（旋转 / 镜像）
 - [ ] 人像：头顶留白约 10%，眼睛落在画面上部
+- [ ] 姿态裁切线：半身/全身切换是否稳定（走路、蹲下、转身）
+- [ ] 逆光：脸部提亮是否有效，且高光不爆
+- [ ] 视线留白方向与 `VNFaceObservation.yaw` 符号是否一致
+- [ ] 风景：地平线是否落在上/下三分线，而不是居中
 - [ ] 夜景 +0.7EV 是否过曝；高光保留
 - [ ] 相册写入权限、连续拍 20 张的发热与掉帧
 - [ ] 前置镜头（v0 未开放）
@@ -82,7 +93,7 @@ xcodebuild -project ShotKit.xcodeproj -scheme ShotKit \
 真机校准上面的清单；按机型区分镜头策略；夜景多帧；关掉自动构图时保留手动曝光锁定。
 
 **P1（体验护城河）**
-人体姿态识别区分半身/全身；视线方向决定留白侧；引导线/对称检测；成片前后对比；相册内非破坏编辑。
+多人构图、引导线/对称检测、决定性瞬间（微笑/睁眼/清晰度峰值）、成片前后对比、相册内非破坏编辑。
 
 **P2（商业化）**
 风格商店（胶片/电影 LUT）、订阅、App Intents / 锁屏快捷拍、Live Photo 与视频大师模式。

@@ -24,7 +24,7 @@ enum CompositionRules {
         if plan.subjectIsFace {
             subject = analysis.face ?? analysis.person
         } else {
-            subject = analysis.person ?? analysis.salient ?? analysis.face
+            subject = analysis.bodyPose?.extent ?? analysis.person ?? analysis.salient ?? analysis.face
         }
 
         if let subject {
@@ -37,52 +37,72 @@ enum CompositionRules {
             let fill = relative.height
             let target = plan.subjectIsFace ? mode.targetFaceFill : mode.targetBodyFill
 
-            let fillScore = clamp01(1 - abs(fill - target) / max(target * 1.25, 0.08))
-            weighted += fillScore * 0.32
-            total += 0.32
+            weighted += clamp01(1 - abs(fill - target) / max(target * 1.25, 0.08)) * 0.26
+            total += 0.26
 
             let headroom = relative.minY
-            let headScore = clamp01(1 - abs(headroom - 0.10) / 0.22)
-            weighted += headScore * 0.18
-            total += 0.18
+            weighted += clamp01(1 - abs(headroom - 0.10) / 0.22) * 0.16
+            total += 0.16
 
             let eyeY = analysis.eyeCenter.map { ($0.y - crop.minY) / crop.height }
                 ?? relative.minY + relative.height * 0.30
             let eyeX = analysis.eyeCenter.map { ($0.x - crop.minX) / crop.width }
                 ?? relative.midX
-            let placement = placementDistance(x: eyeX, y: eyeY)
-            weighted += clamp01(1 - placement / 0.30) * 0.16
-            total += 0.16
+            weighted += clamp01(1 - placementDistance(x: eyeX, y: eyeY) / 0.30) * 0.14
+            total += 0.14
 
             if fill > target * 1.45 { issues.append((3, "后退半步，主体太满了")) }
             if fill < target * 0.62 { issues.append((2, "靠近一点，主体会更突出")) }
             if headroom < 0.02 { issues.append((3, "头顶快出画了，抬高手机")) }
-            if headroom > 0.30 { issues.append((1, "上方留白偏多，往下压一点")) }
         } else {
             issues.append((1, "没识别到主体，试试人像或风景模式"))
         }
 
+        // 裁切线不要压在关节上：这是「专业感」最容易被忽略的一条。
+        if let pose = analysis.bodyPose,
+           let cut = PoseFraming.jointCutDistance(pose: pose, crop: crop) {
+            weighted += clamp01(cut / 0.05) * 0.08
+            total += 0.08
+            if cut < 0.012 { issues.append((2, "裁切点压在关节上，微调一下")) }
+        }
+
         if let angle = analysis.horizonAngle {
-            weighted += clamp01(1 - abs(angle) / 6) * 0.12
-            total += 0.12
+            weighted += clamp01(1 - abs(angle) / 6) * 0.10
+            total += 0.10
             if abs(angle) > 2.5 {
                 issues.append((2, "手机端平，地平线歪了 \(Int(abs(angle).rounded()))°"))
             }
         }
 
-        weighted += clamp01(1 - abs(analysis.brightness - 0.48) / 0.32) * 0.14
-        total += 0.14
-        if analysis.brightness < 0.25 { issues.append((2, "画面偏暗，点一下屏幕提亮")) }
-        if analysis.brightness > 0.82 { issues.append((2, "高光过曝，避开强光源")) }
+        // 曝光：优先看脸，其次看整体；高光/暗部裁切直接扣分。
+        let luma = analysis.faceLuma ?? analysis.brightness
+        let targetLuma = ExposureMeter.targetLuma(for: mode)
+        var exposure = clamp01(1 - abs(luma - targetLuma) / 0.26)
+        exposure = clamp01(exposure
+            - min(0.45, analysis.highlightClipping * 2.2)
+            - min(0.25, analysis.shadowClipping * 0.6))
+        weighted += exposure * 0.18
+        total += 0.18
+
+        if analysis.highlightClipping > 0.06 { issues.append((2, "高光有点爆，避开强光")) }
+        if analysis.shadowClipping > 0.45 { issues.append((2, "暗部死黑，点一下亮处测光")) }
+        if analysis.sharpness > 0 {
+            weighted += clamp01(analysis.sharpness) * 0.04
+            total += 0.04
+            if analysis.sharpness < 0.12 { issues.append((2, "画面偏软，拿稳手机")) }
+        }
+
+        // 呼吸空间：主体贴边 = 业余。
+        weighted += (plan.edgeClipped ? 0 : 1) * 0.04
+        total += 0.04
+        if plan.edgeClipped { issues.append((2, "主体贴边，退半步或换个角度")) }
 
         // 裁得越狠，画质越差。这一分逼用户「用脚变焦」。
         let visibleArea = max(visible.width * visible.height, 0.001)
         let areaRatio = (crop.width * crop.height) / visibleArea
-        weighted += clamp01((areaRatio - 0.15) / 0.55) * 0.10
-        total += 0.10
-        if areaRatio < 0.35 {
-            issues.append((2, "裁切偏多，靠近一点画质更好"))
-        }
+        weighted += clamp01((areaRatio - 0.15) / 0.55) * 0.04
+        total += 0.04
+        if areaRatio < 0.30 { issues.append((1, "裁切偏多，靠近一点画质更好")) }
 
         let score = total > 0 ? Int((weighted / total * 100).rounded()).clamped(to: 0...100) : 0
         let hints = issues.sorted { $0.severity > $1.severity }.prefix(2).map(\.text)

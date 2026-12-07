@@ -1,13 +1,15 @@
 import Combine
 import Foundation
 
-/// 「片场导演」：每帧决定景别、裁切框、变焦与构图提示。
+/// 「片场导演」：每帧决定景别、裁切框、变焦、曝光与构图提示。
 final class MasterDirector: ObservableObject {
     @Published var mode: SceneMode = .auto {
         didSet {
             guard mode != oldValue else { return }
             aspect = mode.aspect
-            lastZoomRequest = .distantPast
+            stabilizer.reset()
+            exposureMeter.reset()
+            zoomAdvisor.reset()
         }
     }
 
@@ -22,84 +24,102 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var hints: [String] = []
     @Published private(set) var viewportAspect: CGFloat = 9.0 / 19.5
     @Published private(set) var zoomTarget: CGFloat?
+    @Published private(set) var exposureBias: Float = 0
 
     /// 请求相机平滑变焦。
     var onZoomRequest: ((CGFloat) -> Void)?
+    /// 请求相机调整曝光补偿。
+    var onExposureRequest: ((Float) -> Void)?
 
-    private var lastZoomRequest = Date.distantPast
+    private var stabilizer = Stabilizer()
+    private var exposureMeter = ExposureMeter()
+    private var zoomAdvisor = ZoomAdvisor()
+
     private var lastIngest = Date.distantPast
     private var manualZoomUntil = Date.distantPast
-
-    /// 用户手动变焦后 6 秒内不抢镜头，尊重用户。
-    func noteManualZoom() {
-        manualZoomUntil = Date().addingTimeInterval(6)
-    }
 
     func updateViewport(aspect: CGFloat) {
         guard aspect > 0, abs(aspect - viewportAspect) > 0.005 else { return }
         viewportAspect = aspect
     }
 
-    func ingest(_ analysis: FrameAnalysis, zoom: CGFloat, maxZoom: CGFloat) {
+    /// 用户手动变焦后 6 秒内不抢镜头，尊重用户。
+    func noteManualZoom() {
+        manualZoomUntil = Date().addingTimeInterval(6)
+        zoomAdvisor.cancelPending()
+    }
+
+    func ingest(_ raw: FrameAnalysis, zoom: CGFloat, maxZoom: CGFloat) {
         let now = Date()
         guard now.timeIntervalSince(lastIngest) > 0.10 else { return }
         lastIngest = now
 
+        // 1. 先去抖，再谈构图。
+        let analysis = stabilizer.stabilize(raw)
         self.analysis = analysis
+
         let scene = mode == .auto ? Self.detect(analysis) : mode
         effectiveMode = scene
 
         let imageAspect = analysis.imageAspect
         let visible = PreviewGeometry.visibleRect(videoAspect: imageAspect, viewAspect: viewportAspect)
-        let plan = CropPlanner.plan(analysis: analysis,
+
+        // 2. 景别 + 裁切，再平滑裁切框（保证成片比例不变形）。
+        var plan = CropPlanner.plan(analysis: analysis,
                                     mode: scene,
                                     aspect: aspect,
                                     visible: visible,
                                     analysisAspect: imageAspect)
+        plan.rect = stabilizer.smoothCrop(plan.rect,
+                                          aspect: aspect.value,
+                                          visible: visible,
+                                          analysisAspect: imageAspect)
+        cropPlan = plan
+        shotSize = plan.shotSize
 
         let evaluation = CompositionRules.evaluate(analysis: analysis,
                                                    plan: plan,
                                                    mode: scene,
                                                    visible: visible)
-
-        cropPlan = plan
-        shotSize = plan.shotSize
         score = evaluation.score
         hints = evaluation.hints
+
+        // 3. 主体加权测光（脸部优先 + 高光保护 + 限速）。
+        let decision = exposureMeter.evaluate(analysis,
+                                              mode: scene,
+                                              now: now,
+                                              currentBias: exposureBias)
+        if decision.changed {
+            exposureBias = decision.bias
+            onExposureRequest?(decision.bias)
+        }
 
         guard autoFraming, now > manualZoomUntil else {
             zoomTarget = nil
             return
         }
 
+        // 4. 变焦只为「别裁太狠」，收敛交给 ZoomAdvisor。
         let visibleArea = max(visible.width * visible.height, 0.001)
         let areaRatio = plan.areaFraction / visibleArea
-        var needed: CGFloat?
+        let desired = zoom * sqrt(0.62 / max(areaRatio, 0.02))
+        zoomTarget = min(desired, scene.maxAutoZoom)
 
-        // 裁得太狠会掉画质：能光学/数码变焦解决就不靠裁切。
-        if areaRatio < 0.55 {
-            let factor = sqrt(0.62 / max(areaRatio, 0.02))
-            let candidate = (zoom * factor).clamped(to: 1...max(scene.maxAutoZoom, 1))
-            if candidate > zoom * 1.25, candidate <= maxZoom {
-                needed = candidate
-            }
+        if let step = zoomAdvisor.update(zoom: zoom,
+                                         desired: desired,
+                                         confidence: plan.confidence,
+                                         maxAutoZoom: scene.maxAutoZoom,
+                                         now: now) {
+            onZoomRequest?(step)
         }
-
-        zoomTarget = needed
-
-        guard let needed,
-              now.timeIntervalSince(lastZoomRequest) > 1.4,
-              plan.confidence > 0.35 else { return }
-
-        lastZoomRequest = now
-        onZoomRequest?(needed)
     }
 
     static func detect(_ analysis: FrameAnalysis) -> SceneMode {
         if let face = analysis.face, face.height > 0.06 { return .portrait }
-        if analysis.horizonAngle != nil || analysis.salient != nil { return .landscape }
+        if analysis.bodyPose?.anklesVisible == true { return .portrait }
+        if analysis.horizonRow != nil || analysis.horizonAngle != nil || analysis.salient != nil {
+            return .landscape
+        }
         return .street
     }
-
-
 }

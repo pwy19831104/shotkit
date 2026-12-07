@@ -24,9 +24,6 @@ struct RootView: View {
                     camera.start()
                 }
             }
-            .onChange(of: director.effectiveMode) { _, mode in
-                camera.setExposureBias(mode.exposureBias)
-            }
             .onDisappear {
                 camera.stop()
             }
@@ -39,6 +36,9 @@ struct RootView: View {
         }
         director.onZoomRequest = { [weak camera] zoom in
             camera?.setZoom(zoom, animated: true)
+        }
+        director.onExposureRequest = { [weak camera] bias in
+            camera?.setExposureBias(bias)
         }
     }
 }

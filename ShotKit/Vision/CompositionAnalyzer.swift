@@ -3,7 +3,7 @@ import CoreVideo
 import Foundation
 import Vision
 
-/// 实时「看画面」：人脸、人体、显著主体、地平线、亮度。
+/// 实时「看画面」：人脸、人体、姿态、显著主体、地平线、亮度/裁切/锐度。
 /// 所有识别都在后台串行队列跑，同一时刻只处理一帧，慢帧直接丢弃。
 final class CompositionAnalyzer {
     private let queue = DispatchQueue(label: "cloud.shotkit.vision", qos: .userInitiated)
@@ -12,8 +12,27 @@ final class CompositionAnalyzer {
 
     private let faceRequest = VNDetectFaceRectanglesRequest()
     private let humanRequest = VNDetectHumanRectanglesRequest()
+    private let poseRequest = VNDetectHumanBodyPoseRequest()
     private let saliencyRequest = VNGenerateAttentionBasedSaliencyImageRequest()
     private let horizonRequest = VNDetectHorizonRequest()
+
+    private static let jointMap: [VNHumanBodyPoseObservation.JointName: BodyPose.Joint] = [
+        .nose: .nose,
+        .neck: .neck,
+        .root: .root,
+        .leftEye: .leftEye,
+        .rightEye: .rightEye,
+        .leftEar: .leftEar,
+        .rightEar: .rightEar,
+        .leftShoulder: .leftShoulder,
+        .rightShoulder: .rightShoulder,
+        .leftHip: .leftHip,
+        .rightHip: .rightHip,
+        .leftKnee: .leftKnee,
+        .rightKnee: .rightKnee,
+        .leftAnkle: .leftAnkle,
+        .rightAnkle: .rightAnkle
+    ]
 
     func submit(_ buffer: CVPixelBuffer,
                 orientation: CGImagePropertyOrientation,
@@ -37,7 +56,13 @@ final class CompositionAnalyzer {
 
             let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:])
             do {
-                try handler.perform([self.faceRequest, self.humanRequest, self.saliencyRequest, self.horizonRequest])
+                try handler.perform([
+                    self.faceRequest,
+                    self.humanRequest,
+                    self.poseRequest,
+                    self.saliencyRequest,
+                    self.horizonRequest
+                ])
             } catch {
                 // 识别失败也要把亮度信息交出去，构图不是唯一的事。
             }
@@ -46,10 +71,24 @@ final class CompositionAnalyzer {
             if let face = faces.first {
                 analysis.face = Self.topLeft(face.boundingBox)
                 analysis.eyeCenter = Self.eyeCenter(of: face)
+                if let yaw = face.yaw {
+                    analysis.faceYaw = CGFloat(yaw.doubleValue)
+                }
             }
 
             if let human = (self.humanRequest.results ?? []).max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
                 analysis.person = Self.topLeft(human.boundingBox)
+            }
+
+            if let poseObservation = self.poseRequest.results?.first,
+               let recognized = try? poseObservation.recognizedPoints(.all) {
+                var pose = BodyPose()
+                for (name, point) in recognized {
+                    guard point.confidence >= 0.2, let joint = Self.jointMap[name] else { continue }
+                    pose.points[joint] = CGPoint(x: point.location.x, y: 1 - point.location.y)
+                    pose.confidence[joint] = CGFloat(point.confidence)
+                }
+                if !pose.points.isEmpty { analysis.bodyPose = pose }
             }
 
             if let salient = self.saliencyRequest.results?.first?.salientObjects?.max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
@@ -60,9 +99,19 @@ final class CompositionAnalyzer {
                 analysis.horizonAngle = CGFloat(horizon.angle) * 180 / .pi
             }
 
-            let stats = Self.lumaStats(buffer)
-            analysis.brightness = stats.mean
-            analysis.contrast = stats.std
+            let metrics = Self.lumaMetrics(buffer, face: analysis.face)
+            analysis.brightness = metrics.mean
+            analysis.contrast = metrics.std
+            analysis.highlightClipping = metrics.highlight
+            analysis.shadowClipping = metrics.shadow
+            analysis.faceLuma = metrics.faceMean
+            analysis.sharpness = metrics.sharpness
+
+            if let horizon = HorizonLocator.detect(profile: metrics.rowProfile),
+               horizon.confidence > 0.35 {
+                analysis.horizonRow = horizon.row
+            }
+
             analysis.processingTime = CFAbsoluteTimeGetCurrent() - started
 
             self.finish()
@@ -75,6 +124,8 @@ final class CompositionAnalyzer {
         busy = false
         lock.unlock()
     }
+
+    // MARK: - Geometry
 
     private static func topLeft(_ box: CGRect) -> CGRect {
         CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
@@ -95,14 +146,26 @@ final class CompositionAnalyzer {
         return CGPoint(x: x, y: 1 - yFromBottom)
     }
 
-    /// Y 平面稀疏采样，够快也够准。
-    private static func lumaStats(_ buffer: CVPixelBuffer) -> (mean: CGFloat, std: CGFloat) {
+    // MARK: - Luma
+
+    private struct LumaMetrics {
+        var mean: CGFloat = 0.5
+        var std: CGFloat = 0.2
+        var highlight: CGFloat = 0
+        var shadow: CGFloat = 0
+        var faceMean: CGFloat?
+        var sharpness: CGFloat = 0
+        var rowProfile: [CGFloat] = []
+    }
+
+    /// 一次遍历同时算：均值、方差、高光/暗部裁切、梯度锐度、行亮度剖面、脸部 ROI 亮度。
+    private static func lumaMetrics(_ buffer: CVPixelBuffer, face: CGRect?) -> LumaMetrics {
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
 
         guard CVPixelBufferGetPlaneCount(buffer) > 0,
               let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else {
-            return (0.5, 0.2)
+            return LumaMetrics()
         }
 
         let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
@@ -110,27 +173,124 @@ final class CompositionAnalyzer {
         let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
         let pointer = base.assumingMemoryBound(to: UInt8.self)
 
+        var metrics = LumaMetrics()
         var sum: Double = 0
         var sumSquares: Double = 0
         var count: Double = 0
+        var highlights: Double = 0
+        var shadows: Double = 0
+        var gradient: Double = 0
+        var gradientSamples: Double = 0
 
+        let step = 8
         var y = 0
-        while y < height {
+        while y < height - step {
             var x = 0
-            while x < width {
+            while x < width - step {
                 let value = Double(pointer[y * bytesPerRow + x]) / 255.0
                 sum += value
                 sumSquares += value * value
                 count += 1
-                x += 8
+                if value >= 0.92 { highlights += 1 }
+                if value <= 0.06 { shadows += 1 }
+
+                let dx = abs(Double(pointer[y * bytesPerRow + x + 4]) - Double(pointer[y * bytesPerRow + x])) / 255.0
+                let dy = abs(Double(pointer[(y + 4) * bytesPerRow + x]) - Double(pointer[y * bytesPerRow + x])) / 255.0
+                gradient += dx + dy
+                gradientSamples += 2
+                x += step
             }
-            y += 8
+            y += step
         }
 
-        guard count > 0 else { return (0.5, 0.2) }
-        let mean = sum / count
-        let variance = max(0, sumSquares / count - mean * mean)
-        return (CGFloat(mean), CGFloat(variance.squareRoot()))
+        if count > 0 {
+            let mean = sum / count
+            metrics.mean = CGFloat(mean)
+            metrics.std = CGFloat(max(0, sumSquares / count - mean * mean).squareRoot())
+            metrics.highlight = CGFloat(highlights / count)
+            metrics.shadow = CGFloat(shadows / count)
+        }
+        if gradientSamples > 0 {
+            metrics.sharpness = clamp01(CGFloat((gradient / gradientSamples) / 0.05))
+        }
+
+        metrics.rowProfile = rowProfile(width: width, height: height,
+                                       bytesPerRow: bytesPerRow, pointer: pointer,
+                                       bins: 48)
+
+        if let face {
+            // 竖屏归一化 → 传感器横屏归一化（Vision .right 旋转的逆变换）
+            let bufferRect = CGRect(x: face.minY,
+                                    y: 1 - face.maxX,
+                                    width: face.height,
+                                    height: face.width)
+            metrics.faceMean = meanLuma(in: bufferRect,
+                                        width: width,
+                                        height: height,
+                                        bytesPerRow: bytesPerRow,
+                                        pointer: pointer)
+        }
+
+        return metrics
+    }
+
+    /// 沿竖屏画面的「行」方向取平均亮度，供地平线定位使用。
+    private static func rowProfile(width: Int,
+                                   height: Int,
+                                   bytesPerRow: Int,
+                                   pointer: UnsafePointer<UInt8>,
+                                   bins: Int) -> [CGFloat] {
+        var sums = [Double](repeating: 0, count: bins)
+        var counts = [Int](repeating: 0, count: bins)
+
+        var x = 0
+        while x < width {
+            let bin = min(bins - 1, x * bins / width)
+            var y = 0
+            var value = 0.0
+            var samples = 0
+            while y < height {
+                value += Double(pointer[y * bytesPerRow + x])
+                samples += 1
+                y += 16
+            }
+            if samples > 0 {
+                sums[bin] += value / Double(samples) / 255.0
+                counts[bin] += 1
+            }
+            x += 8
+        }
+
+        return (0..<bins).map { index in
+            CGFloat(sums[index] / Double(max(counts[index], 1)))
+        }
+    }
+
+    private static func meanLuma(in rect: CGRect,
+                                 width: Int,
+                                 height: Int,
+                                 bytesPerRow: Int,
+                                 pointer: UnsafePointer<UInt8>) -> CGFloat? {
+        let x0 = max(0, Int(rect.minX * CGFloat(width)))
+        let x1 = min(width, Int(rect.maxX * CGFloat(width)))
+        let y0 = max(0, Int(rect.minY * CGFloat(height)))
+        let y1 = min(height, Int(rect.maxY * CGFloat(height)))
+        guard x1 > x0, y1 > y0 else { return nil }
+
+        var sum: Double = 0
+        var count: Double = 0
+        var y = y0
+        while y < y1 {
+            var x = x0
+            while x < x1 {
+                sum += Double(pointer[y * bytesPerRow + x]) / 255.0
+                count += 1
+                x += 4
+            }
+            y += 4
+        }
+        guard count > 0 else { return nil }
+        return CGFloat(sum / count)
     }
 }
 

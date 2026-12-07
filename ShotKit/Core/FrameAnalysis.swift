@@ -10,16 +10,29 @@ struct FrameAnalysis {
     var salient: CGRect?
     /// 双眼连线中点，归一化坐标。
     var eyeCenter: CGPoint?
+    /// 人脸偏航角（弧度）；正负表示看向画面哪一侧。
+    var faceYaw: CGFloat?
+    /// 人体姿态关键点。
+    var bodyPose: BodyPose?
     /// 地平线倾角，单位为度。正值代表画面向左倾。
     var horizonAngle: CGFloat?
+    /// 地平线位置，0 = 画面顶部。
+    var horizonRow: CGFloat?
     /// 平均亮度 0...1。
     var brightness: CGFloat = 0.5
     /// 亮度标准差，用来判断画面是否「发灰」。
     var contrast: CGFloat = 0.2
+    /// 脸部平均亮度，用于主体加权测光。
+    var faceLuma: CGFloat?
+    /// 高光 / 暗部裁切比例 0...1。
+    var highlightClipping: CGFloat = 0
+    var shadowClipping: CGFloat = 0
+    /// 梯度清晰度 0...1，<0.15 视为偏软。
+    var sharpness: CGFloat = 0
     var processingTime: TimeInterval = 0
 
     var primarySubject: CGRect? {
-        face ?? person ?? salient
+        face ?? bodyPose?.extent ?? person ?? salient
     }
 
     var imageAspect: CGFloat {
