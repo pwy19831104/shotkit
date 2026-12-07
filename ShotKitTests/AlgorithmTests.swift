@@ -1733,7 +1733,7 @@ final class AnalysisCapabilitiesTests: XCTestCase {
         XCTAssertFalse(faceOnly.contains(.horizon))
         XCTAssertTrue(AnalysisCapabilities.all.contains(.classify))
         XCTAssertEqual(AnalysisCapabilities.all.description,
-                       "人脸/人体/姿态/显著性/地平线/文字/质量/分类")
+                       "人脸/人体/姿态/显著性/地平线/文字/质量/分类/跟踪")
     }
 
     func testSceneCapabilityPruning() {

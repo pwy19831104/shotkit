@@ -2,7 +2,7 @@
 
 打开即拍。App 实时识别主体（人脸 / 人体 / 显著区域 / 地平线），自动决定**景别、焦距、曝光倾向和裁切框**，快门后按大师构图裁切成片。
 
-当前是可运行的 v0（算法 v32），纯 SwiftUI + AVFoundation + Vision，无第三方依赖。算法清单与进度见 [docs/algorithm.md](docs/algorithm.md)。
+当前是可运行的 v0（算法 v33），纯 SwiftUI + AVFoundation + Vision，无第三方依赖。算法清单与进度见 [docs/algorithm.md](docs/algorithm.md)。
 
 ## 已实现
 
@@ -51,6 +51,7 @@
 | 隐私清单+新手引导 | 上架必需的隐私清单；首次启动一次性引导 |
 | App 图标+版本 1.0 | 占位图标管线就绪（scripts/generate_icon.swift）；版本 1.0.0 |
 | look 说明+验收预期值 | 风格条带说明小字；验收清单含量化预期值 |
+| 检测+跟踪混合 | BoxTracker 帧间跟踪：IoU 匹配+ID 稳定+速度外推；tracking 能力位 |
 | 场景模式 | 自动 / 人像 / 风景 / 街拍 / 夜景，各自一套主体占比、画幅、曝光补偿、成片风格 |
 | 大师分 + 提示 | 构图/曝光/水平/锐度/贴边/关节裁切/画质损失综合评分；提示按严重度排序 |
 | 参数 HUD | 实时显示快门、ISO、光圈、EV |

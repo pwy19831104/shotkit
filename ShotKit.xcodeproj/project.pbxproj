@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		01AFE70770DD0817317682BC /* AnalysisThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51DA57062E83897D1EF3D2B /* AnalysisThrottle.swift */; };
+		0EEBD1D4FB58D051E9D44956 /* BoxTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F956F1577B8D81EC77BCE144 /* BoxTrackerTests.swift */; };
 		10FC776E7B13BBA361449077 /* VariantRendering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64447D862EF81059014E9495 /* VariantRendering.swift */; };
 		1291DC21A80E1967D5D535A6 /* CompositionCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1447918974CC8744D6603068 /* CompositionCoach.swift */; };
 		18CCB8B06BAA73B0CE25500E /* OverlayCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B0032FA8CBBF5DEB6ABF75D /* OverlayCanvas.swift */; };
@@ -30,6 +31,7 @@
 		59E29AAE2CC618995A65F450 /* CropMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82162ED07A703ACD7AB2124B /* CropMapper.swift */; };
 		5B82E4753B8B5F6E70C7B115 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */; };
 		5C97EBDD879CC2651B35AA6B /* CameraLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */; };
+		66792A52F28BA2DE2C7325CD /* BoxTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D2BC2F9AC6298D17368EDB /* BoxTracker.swift */; };
 		66BA5D82F0365EA73835B136 /* ShotSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6464F5B356F6664FF91D4DEE /* ShotSize.swift */; };
 		6A2EA85160B26DD5224F06CC /* PhotoEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B8D5BBF53FAC6AEB1806FC0 /* PhotoEditorScreen.swift */; };
 		73B972D4B0F7551FA41ED0B7 /* CameraSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BB7AA0DD8005B788C2406E /* CameraSession.swift */; };
@@ -85,6 +87,7 @@
 		0C084A1C17C8FC0BF7531D72 /* ZoomAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomAdvisor.swift; sourceTree = "<group>"; };
 		113152E71A75D52E618F888A /* AlgorithmTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlgorithmTests.swift; sourceTree = "<group>"; };
 		1447918974CC8744D6603068 /* CompositionCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionCoach.swift; sourceTree = "<group>"; };
+		17D2BC2F9AC6298D17368EDB /* BoxTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTracker.swift; sourceTree = "<group>"; };
 		1B0032FA8CBBF5DEB6ABF75D /* OverlayCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayCanvas.swift; sourceTree = "<group>"; };
 		1BF7203C7E23D5103BA482D9 /* GeometryFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryFeatures.swift; sourceTree = "<group>"; };
 		1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchEditorScreen.swift; sourceTree = "<group>"; };
@@ -139,6 +142,7 @@
 		E7E9B3077FF9BDE0EC932CE2 /* AnalysisCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisCapabilities.swift; sourceTree = "<group>"; };
 		F05878929A423C62D6E58F80 /* DeviceTier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTier.swift; sourceTree = "<group>"; };
 		F8A9D8A5D4F26AE7E3C36280 /* ShotKitTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShotKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F956F1577B8D81EC77BCE144 /* BoxTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTrackerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -167,6 +171,7 @@
 				9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */,
 				CFA34411B77F65AF24DEF382 /* BatchProcessor.swift */,
 				2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */,
+				17D2BC2F9AC6298D17368EDB /* BoxTracker.swift */,
 				3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */,
 				1447918974CC8744D6603068 /* CompositionCoach.swift */,
 				5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */,
@@ -217,6 +222,7 @@
 			isa = PBXGroup;
 			children = (
 				113152E71A75D52E618F888A /* AlgorithmTests.swift */,
+				F956F1577B8D81EC77BCE144 /* BoxTrackerTests.swift */,
 				4ADB9EA619EEB4D577884466 /* CoreTests.swift */,
 			);
 			path = ShotKitTests;
@@ -404,6 +410,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				512DF0FC23F93F4B9179A768 /* AlgorithmTests.swift in Sources */,
+				0EEBD1D4FB58D051E9D44956 /* BoxTrackerTests.swift in Sources */,
 				7C452508DE08AA946D29149D /* CoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -419,6 +426,7 @@
 				3E8380A0F0A467F63FA14352 /* BatchProcessor.swift in Sources */,
 				24AFA54164C9EDD2C0563B2E /* BeforeAfterPreview.swift in Sources */,
 				DFBF8B47AA1137EA6AE7A3F9 /* BodyPose.swift in Sources */,
+				66792A52F28BA2DE2C7325CD /* BoxTracker.swift in Sources */,
 				5C97EBDD879CC2651B35AA6B /* CameraLifecycle.swift in Sources */,
 				8A9325815DECCA6210DF1037 /* CameraPolicy.swift in Sources */,
 				321232B7A4F867073E06D485 /* CameraPreview.swift in Sources */,

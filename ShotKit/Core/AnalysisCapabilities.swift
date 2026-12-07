@@ -13,9 +13,10 @@ struct AnalysisCapabilities: OptionSet, CustomStringConvertible {
     static let text = AnalysisCapabilities(rawValue: 1 << 5)
     static let quality = AnalysisCapabilities(rawValue: 1 << 6)
     static let classify = AnalysisCapabilities(rawValue: 1 << 7)
+    static let tracking = AnalysisCapabilities(rawValue: 1 << 8)
 
     static let all: AnalysisCapabilities = [
-        .face, .human, .pose, .saliency, .horizon, .text, .quality, .classify
+        .face, .human, .pose, .saliency, .horizon, .text, .quality, .classify, .tracking
     ]
 
     var description: String {
@@ -28,6 +29,7 @@ struct AnalysisCapabilities: OptionSet, CustomStringConvertible {
         if contains(.text) { names.append("文字") }
         if contains(.quality) { names.append("质量") }
         if contains(.classify) { names.append("分类") }
+        if contains(.tracking) { names.append("跟踪") }
         return names.isEmpty ? "无" : names.joined(separator: "/")
     }
 }
