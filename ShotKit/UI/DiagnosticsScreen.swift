@@ -51,7 +51,12 @@ struct DiagnosticsScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("关闭") { onClose() }
+                    HStack(spacing: 14) {
+                        ShareLink(item: shareText) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        Button("关闭") { onClose() }
+                    }
                 }
             }
         }
@@ -84,6 +89,26 @@ struct DiagnosticsScreen: View {
         let policy = AnalysisThrottle.policy(thermal: ProcessInfo.processInfo.thermalState,
                                              averageProcessing: director.averageProcessing)
         return "间隔 \(String(format: "%.0f", policy.frameInterval * 1000))ms · 姿态/\(policy.poseStride)帧 · 分类/\(policy.classifyStride)帧"
+    }
+
+    private var shareText: String {
+        """
+        ShotKit 真机自检
+        机型: \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)
+        热状态: \(thermalText)
+        Vision 平均耗时: \(String(format: "%.0f", director.averageProcessing * 1000)) ms
+        分析策略: \(policyText)
+        镜头: \(camera.position == .back ? "后置" : "前置")
+        设备类型: \(camera.deviceType)
+        变焦范围: \(String(format: "%.1fx – %.1fx", camera.minZoom, camera.maxZoom))
+        镜头切换点: \(switchOverText)
+        照片最大尺寸: \(camera.photoMaxDimension)
+        闪光灯: \(camera.hasFlash ? "支持" : "无")
+        补光灯: \(camera.hasTorch ? "支持" : "无")
+        HDR 多帧: \(director.shouldUseBracket ? "建议开启" : "关闭")
+        渲染熔断: \(camera.isRenderBroken ? "已熔断" : "正常")
+        会话状态: \(camera.lifecycleState)
+        """
     }
 
     private var switchOverText: String {

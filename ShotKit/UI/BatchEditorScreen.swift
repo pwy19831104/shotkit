@@ -9,7 +9,8 @@ struct BatchEditorScreen: View {
     private struct Result: Identifiable {
         let id = UUID()
         let original: UIImage
-        let rendered: UIImage?
+        var rendered: UIImage?
+        let context: VariantRendering.Context
         let score: Int?
     }
 
@@ -18,6 +19,8 @@ struct BatchEditorScreen: View {
     @State private var finished = false
     @State private var savedCount = 0
     @State private var showOriginalID: UUID?
+    @State private var look: LookPreset = .natural
+    @State private var renderGeneration = 0
 
     private var processor = BatchProcessor()
 
@@ -27,6 +30,8 @@ struct BatchEditorScreen: View {
 
             VStack(spacing: 12) {
                 header
+
+                lookBar
 
                 if results.isEmpty && !finished {
                     VStack(spacing: 14) {
@@ -62,6 +67,29 @@ struct BatchEditorScreen: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
             }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var lookBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(LookPreset.allCases) { preset in
+                    Button {
+                        look = preset
+                        rebuildAll()
+                    } label: {
+                        Text(preset.title)
+                            .font(.system(size: 12, weight: look == preset ? .bold : .medium))
+                            .foregroundStyle(look == preset ? Color.black : Color.white.opacity(0.8))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(look == preset ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
         }
         .padding(.horizontal, 16)
     }
@@ -154,9 +182,32 @@ struct BatchEditorScreen: View {
                                                            context: context,
                                                            variant: .safety)
                     DispatchQueue.main.async {
-                        results.append(Result(original: image, rendered: rendered, score: score))
+                        results.append(Result(original: image,
+                                              rendered: rendered,
+                                              context: context,
+                                              score: score))
                         doneCallback()
                     }
+                }
+            }
+        }
+    }
+
+    /// look 切换：用各结果的构图上下文重渲染（generation 防旧任务覆盖）。
+    private func rebuildAll() {
+        renderGeneration += 1
+        let generation = renderGeneration
+        for index in results.indices {
+            var context = results[index].context
+            context.look = look
+            let original = results[index].original
+            DispatchQueue.global(qos: .userInitiated).async {
+                let rendered = VariantRendering.render(image: original,
+                                                       context: context,
+                                                       variant: .safety)
+                DispatchQueue.main.async {
+                    guard generation == self.renderGeneration else { return }
+                    results[index].rendered = rendered
                 }
             }
         }
