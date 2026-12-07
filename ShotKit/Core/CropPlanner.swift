@@ -7,6 +7,8 @@ struct CropPlan: Equatable {
     var shotSize: ShotSize
     var confidence: CGFloat
     var subjectIsFace: Bool
+    /// 多人合影。
+    var isGroup: Bool = false
     /// 主体贴住裁切框边缘（再退一点会更好）。
     var edgeClipped: Bool = false
 
@@ -30,6 +32,7 @@ enum CropPlanner {
         let face = analysis.face
         let poseExtent = analysis.bodyPose?.extent
         let body = analysis.person ?? poseExtent ?? analysis.salient
+        let group = GroupFraming.subject(faces: analysis.faces)
 
         // 整身都在画面里、且 4:5 装得下时，不硬切半身。
         let fullBodyPortrait: Bool = {
@@ -42,27 +45,38 @@ enum CropPlanner {
 
         let subject: CGRect?
         let isFace: Bool
+        let isGroup: Bool
         let targetFill: CGFloat
 
-        if fullBodyPortrait, let poseExtent {
+        if let group {
+            subject = group.rect
+            isFace = false
+            isGroup = true
+            targetFill = group.targetFill
+        } else if fullBodyPortrait, let poseExtent {
             subject = poseExtent
             isFace = false
+            isGroup = false
             targetFill = 0.80
         } else if mode.prefersFace, let face {
             subject = face
             isFace = true
+            isGroup = false
             targetFill = mode.targetFaceFill
         } else if let body {
             subject = body
             isFace = false
+            isGroup = false
             targetFill = mode.targetBodyFill
         } else if let face {
             subject = face
             isFace = true
+            isGroup = false
             targetFill = mode.targetFaceFill
         } else {
             subject = nil
             isFace = false
+            isGroup = false
             targetFill = 0
         }
 
@@ -86,15 +100,19 @@ enum CropPlanner {
             cropHeight = (cropWidth / normalizedRatio).clamped(to: 0...visible.height)
         }
 
-        // 视线留白：脸看向哪边，就在哪边多留空间。
-        var anchor: CGFloat = (isFace || mode == .portrait || mode == .auto) ? 0.5 : 0.42
-        if isFace, let yaw = analysis.faceYaw, abs(yaw) > 0.22 {
-            anchor = yaw > 0 ? 0.42 : 0.58
+        // 水平：合影与单人居中；环境类给主体留出「看向空间」；人像按视线留白。
+        var anchor: CGFloat = 0.5
+        if !isGroup {
+            if isFace, let yaw = analysis.faceYaw, abs(yaw) > 0.22 {
+                anchor = yaw > 0 ? 0.42 : 0.58
+            } else if !isFace && mode != .portrait && mode != .auto {
+                anchor = 0.42
+            }
         }
         var originX = subject.midX - cropWidth * anchor
 
-        // 垂直：头顶留白。全身人像 8%，人像 10%，环境 12%。
-        let headroom: CGFloat = fullBodyPortrait ? 0.08 : (isFace ? 0.10 : 0.12)
+        // 垂直：头顶留白。合影 7%，全身人像 8%，人像 10%，环境 12%。
+        let headroom: CGFloat = isGroup ? 0.07 : (fullBodyPortrait ? 0.08 : (isFace ? 0.10 : 0.12))
         var originY = subject.minY - cropHeight * headroom
 
         originX = originX.clamped(to: visible.minX...max(visible.minX, visible.maxX - cropWidth))
@@ -121,6 +139,7 @@ enum CropPlanner {
                         shotSize: shot,
                         confidence: max(0.2, confidence),
                         subjectIsFace: isFace,
+                        isGroup: isGroup,
                         edgeClipped: edgeClipped)
     }
 

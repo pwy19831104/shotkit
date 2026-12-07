@@ -6,6 +6,8 @@ struct FrameAnalysis {
     /// 竖屏方向下的画面尺寸（像素）。
     var imageSize: CGSize = CGSize(width: 1080, height: 1920)
     var face: CGRect?
+    /// 画面内全部人脸（按面积降序）。
+    var faces: [CGRect] = []
     var person: CGRect?
     var salient: CGRect?
     /// 双眼连线中点，归一化坐标。
@@ -29,6 +31,8 @@ struct FrameAnalysis {
     var shadowClipping: CGFloat = 0
     /// 梯度清晰度 0...1，<0.15 视为偏软。
     var sharpness: CGFloat = 0
+    /// 最近一次场景分类的前 N 个标签。
+    var sceneLabels: [(identifier: String, confidence: CGFloat)] = []
     var processingTime: TimeInterval = 0
 
     var primarySubject: CGRect? {

@@ -153,6 +153,126 @@ final class ZoomAdvisorTests: XCTestCase {
     }
 }
 
+final class GroupFramingTests: XCTestCase {
+    func testFacesUnionWithPaddingAndMemberCount() {
+        let faces = [
+            CGRect(x: 0.30, y: 0.30, width: 0.15, height: 0.20),
+            CGRect(x: 0.55, y: 0.28, width: 0.15, height: 0.20)
+        ]
+        let subject = GroupFraming.subject(faces: faces)
+        XCTAssertNotNil(subject)
+        XCTAssertEqual(subject!.memberCount, 2)
+        XCTAssertLessThanOrEqual(subject!.rect.minX, 0.30)
+        XCTAssertGreaterThanOrEqual(subject!.rect.maxX, 0.70)
+        XCTAssertLessThanOrEqual(subject!.rect.minY, 0.28)
+        XCTAssertGreaterThanOrEqual(subject!.rect.maxY, 0.48)
+    }
+
+    func testTinyBackgroundFaceIsIgnored() {
+        let faces = [
+            CGRect(x: 0.30, y: 0.30, width: 0.20, height: 0.26),
+            CGRect(x: 0.55, y: 0.31, width: 0.19, height: 0.25),
+            CGRect(x: 0.90, y: 0.10, width: 0.01, height: 0.013) // 远处路人
+        ]
+        let subject = GroupFraming.subject(faces: faces)
+        XCTAssertEqual(subject!.memberCount, 2)
+        XCTAssertLessThan(subject!.rect.maxX, 0.85)
+    }
+
+    func testGroupCropKeepsAllMembers() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.faces = [
+            CGRect(x: 0.30, y: 0.30, width: 0.14, height: 0.18),
+            CGRect(x: 0.56, y: 0.29, width: 0.14, height: 0.18)
+        ]
+        analysis.face = analysis.faces[0]
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: 1080.0 / 1920.0)
+
+        XCTAssertTrue(plan.isGroup)
+        let margin: CGFloat = 0.005
+        for face in analysis.faces {
+            XCTAssertTrue(plan.rect.insetBy(dx: -margin, dy: -margin).contains(face),
+                          "face \(face) 不在合影裁切框内")
+        }
+        XCTAssertEqual(GroupFraming.clippedMembers(faces: analysis.faces, crop: plan.rect), 0)
+    }
+
+    func testGroupShotSizeIsBodyBased() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.faces = [
+            CGRect(x: 0.34, y: 0.30, width: 0.14, height: 0.18),
+            CGRect(x: 0.52, y: 0.30, width: 0.14, height: 0.18)
+        ]
+        analysis.face = analysis.faces[0]
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: 1080.0 / 1920.0)
+        XCTAssertFalse(plan.subjectIsFace)
+        XCTAssertTrue(plan.shotSize == .mediumShot || plan.shotSize == .fullShot || plan.shotSize == .wideShot)
+    }
+}
+
+final class SceneClassifierTests: XCTestCase {
+    func testFoodLabels() {
+        let labels = [("pizza", CGFloat(0.9)), ("restaurant", CGFloat(0.4))]
+        XCTAssertEqual(SceneClassifier.category(from: labels), .food)
+    }
+
+    func testPetLabels() {
+        let labels = [("golden_retriever", CGFloat(0.8)), ("dog", CGFloat(0.5))]
+        XCTAssertEqual(SceneClassifier.category(from: labels), .pet)
+    }
+
+    func testArchitectureAndLandscape() {
+        XCTAssertEqual(SceneClassifier.category(from: [("skyscraper", 0.85)]), .architecture)
+        XCTAssertEqual(SceneClassifier.category(from: [("alp", 0.7), ("mountain", 0.4)]), .landscape)
+    }
+
+    func testLowConfidenceReturnsNil() {
+        XCTAssertNil(SceneClassifier.category(from: [("pizza", 0.2), ("restaurant", 0.1)]))
+        XCTAssertNil(SceneClassifier.category(from: [("lampshade", 0.9)]))
+    }
+
+    func testAutoDetectionRoutesScenes() {
+        var dark = FrameAnalysis()
+        dark.brightness = 0.15
+        XCTAssertEqual(MasterDirector.detect(dark), .night)
+
+        var food = FrameAnalysis()
+        food.brightness = 0.5
+        food.sceneLabels = [("pizza", 0.8)]
+        XCTAssertEqual(MasterDirector.detect(food), .food)
+
+        var pet = FrameAnalysis()
+        pet.brightness = 0.5
+        pet.sceneLabels = [("golden_retriever", 0.8)]
+        XCTAssertEqual(MasterDirector.detect(pet), .pet)
+
+        var building = FrameAnalysis()
+        building.brightness = 0.5
+        building.sceneLabels = [("skyscraper", 0.8)]
+        XCTAssertEqual(MasterDirector.detect(building), .landscape)
+
+        var face = FrameAnalysis()
+        face.brightness = 0.5
+        face.face = CGRect(x: 0.4, y: 0.3, width: 0.2, height: 0.2)
+        face.sceneLabels = [("pizza", 0.9)] // 有人脸时食物标签不生效
+        XCTAssertEqual(MasterDirector.detect(face), .portrait)
+    }
+}
+
 final class CompositionIntelligenceTests: XCTestCase {
     private let aspect: CGFloat = 1080.0 / 1920.0
 

@@ -15,6 +15,10 @@ final class CompositionAnalyzer {
     private let poseRequest = VNDetectHumanBodyPoseRequest()
     private let saliencyRequest = VNGenerateAttentionBasedSaliencyImageRequest()
     private let horizonRequest = VNDetectHorizonRequest()
+    private let classifyRequest = VNClassifyImageRequest()
+
+    /// 隔帧节流：脸+人体+亮度每帧；姿态/显著性/地平线每 2 帧；场景分类每 20 帧。
+    private var frameCounter = 0
 
     private static let jointMap: [VNHumanBodyPoseObservation.JointName: BodyPose.Joint] = [
         .nose: .nose,
@@ -48,6 +52,8 @@ final class CompositionAnalyzer {
         queue.async { [weak self] in
             guard let self else { return }
             let started = CFAbsoluteTimeGetCurrent()
+            let counter = self.frameCounter
+            self.frameCounter += 1
             var analysis = FrameAnalysis()
 
             let pixelWidth = CVPixelBufferGetWidth(buffer)
@@ -55,19 +61,30 @@ final class CompositionAnalyzer {
             analysis.imageSize = CGSize(width: pixelHeight, height: pixelWidth)
 
             let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:])
+
+            // 第一层：每帧必跑（脸 + 人体），主体不能丢。
             do {
-                try handler.perform([
-                    self.faceRequest,
-                    self.humanRequest,
-                    self.poseRequest,
-                    self.saliencyRequest,
-                    self.horizonRequest
-                ])
+                try handler.perform([self.faceRequest, self.humanRequest])
             } catch {
                 // 识别失败也要把亮度信息交出去，构图不是唯一的事。
             }
 
+            // 第二层：隔帧跑，结果由 Stabilizer 保持。
+            if counter.isMultiple(of: 2) {
+                do {
+                    try handler.perform([self.poseRequest, self.saliencyRequest, self.horizonRequest])
+                } catch { }
+            }
+
+            // 第三层：约 2.5s 一次，只用于场景分流。
+            if counter.isMultiple(of: 20) {
+                do {
+                    try handler.perform([self.classifyRequest])
+                } catch { }
+            }
+
             let faces = (self.faceRequest.results ?? []).sorted { $0.boundingBox.area > $1.boundingBox.area }
+            analysis.faces = faces.map { Self.topLeft($0.boundingBox) }
             if let face = faces.first {
                 analysis.face = Self.topLeft(face.boundingBox)
                 analysis.eyeCenter = Self.eyeCenter(of: face)
@@ -97,6 +114,12 @@ final class CompositionAnalyzer {
 
             if let horizon = self.horizonRequest.results?.first {
                 analysis.horizonAngle = CGFloat(horizon.angle) * 180 / .pi
+            }
+
+            if let classifications = self.classifyRequest.results {
+                analysis.sceneLabels = classifications.prefix(5).map {
+                    ($0.identifier, CGFloat($0.confidence))
+                }
             }
 
             let metrics = Self.lumaMetrics(buffer, face: analysis.face)

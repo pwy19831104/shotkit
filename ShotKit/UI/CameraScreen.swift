@@ -126,7 +126,7 @@ struct CameraScreen: View {
             HStack(spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(SceneMode.allCases) { item in
+                        ForEach(SceneMode.manualCases) { item in
                             modeChip(item)
                         }
                     }

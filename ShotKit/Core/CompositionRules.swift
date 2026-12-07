@@ -21,7 +21,9 @@ enum CompositionRules {
         var issues: [(severity: CGFloat, text: String)] = []
 
         let subject: CGRect?
-        if plan.subjectIsFace {
+        if plan.isGroup, let group = GroupFraming.subject(faces: analysis.faces) {
+            subject = group.rect
+        } else if plan.subjectIsFace {
             subject = analysis.face ?? analysis.person
         } else {
             subject = analysis.bodyPose?.extent ?? analysis.person ?? analysis.salient ?? analysis.face
@@ -35,7 +37,8 @@ enum CompositionRules {
                 height: subject.height / crop.height
             )
             let fill = relative.height
-            let target = plan.subjectIsFace ? mode.targetFaceFill : mode.targetBodyFill
+            let target = plan.isGroup ? GroupFraming.groupTargetFill
+                : (plan.subjectIsFace ? mode.targetFaceFill : mode.targetBodyFill)
 
             weighted += clamp01(1 - abs(fill - target) / max(target * 1.25, 0.08)) * 0.26
             total += 0.26
@@ -54,6 +57,14 @@ enum CompositionRules {
             if fill > target * 1.45 { issues.append((3, "后退半步，主体太满了")) }
             if fill < target * 0.62 { issues.append((2, "靠近一点，主体会更突出")) }
             if headroom < 0.02 { issues.append((3, "头顶快出画了，抬高手机")) }
+
+            // 合影铁律：不能切掉任何一位成员。
+            if plan.isGroup {
+                let clipped = GroupFraming.clippedMembers(faces: analysis.faces, crop: crop)
+                weighted += (clipped == 0 ? 1 : 0.3) * 0.08
+                total += 0.08
+                if clipped > 0 { issues.append((3, "边缘的人快被切掉了，后退一点")) }
+            }
         } else {
             issues.append((1, "没识别到主体，试试人像或风景模式"))
         }

@@ -69,6 +69,7 @@ struct ExposureMeter {
         case .landscape: 0.46
         case .street: 0.48
         case .night: 0.42
+        case .food, .pet: 0.50
         }
     }
 }

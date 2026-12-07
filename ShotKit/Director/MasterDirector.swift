@@ -115,8 +115,19 @@ final class MasterDirector: ObservableObject {
     }
 
     static func detect(_ analysis: FrameAnalysis) -> SceneMode {
+        // 人脸/全身姿态优先——场景标签永远盖不过「画面里有人」。
         if let face = analysis.face, face.height > 0.06 { return .portrait }
         if analysis.bodyPose?.anklesVisible == true { return .portrait }
+        if analysis.brightness < 0.22 { return .night }
+
+        if let category = SceneClassifier.category(from: analysis.sceneLabels) {
+            switch category {
+            case .food: return .food
+            case .pet: return .pet
+            case .architecture, .landscape: return .landscape
+            }
+        }
+
         if analysis.horizonRow != nil || analysis.horizonAngle != nil || analysis.salient != nil {
             return .landscape
         }
