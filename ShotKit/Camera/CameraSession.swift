@@ -60,6 +60,8 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var hasFlash = false
     @Published private(set) var hasTorch = false
     @Published private(set) var isExposureLocked = false
+    /// 最近一次拍摄的处理耗时（快门到保存完成）。
+    @Published private(set) var lastProcessingTime: TimeInterval?
     @Published private(set) var currentZoom: CGFloat = 1
     @Published private(set) var minZoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 5
@@ -533,6 +535,7 @@ final class CameraSession: NSObject, ObservableObject {
 
     /// 连拍队列：拍摄中按快门时保留最新一张请求，当前张保存完成后立即执行。
     private var queuedCapture: CaptureRequest?
+    private var captureStartedAt: CFAbsoluteTime?
 
     func capture(plan: CropPlan?,
                  aspect: AspectRatio,
@@ -557,6 +560,7 @@ final class CameraSession: NSObject, ObservableObject {
             return
         }
         isCapturing = true
+        captureStartedAt = CFAbsoluteTimeGetCurrent()
         beginCapture(request)
     }
 
@@ -677,7 +681,11 @@ final class CameraSession: NSObject, ObservableObject {
                     if let queued = self.queuedCapture {
                         self.queuedCapture = nil
                         self.isCapturing = true
+                        self.captureStartedAt = CFAbsoluteTimeGetCurrent()
                         self.beginCapture(queued)
+                    } else if let started = self.captureStartedAt {
+                        self.lastProcessingTime = CFAbsoluteTimeGetCurrent() - started
+                        self.captureStartedAt = nil
                     }
                 }
             }

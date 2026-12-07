@@ -99,22 +99,44 @@ struct BatchEditorScreen: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)],
                       spacing: 10) {
                 ForEach(results) { result in
-                    if let rendered = result.rendered {
-                        BeforeAfterPreview(rendered: rendered,
-                                           original: result.original,
-                                           showOriginal: Binding(
-                                               get: { showOriginalID == result.id },
-                                               set: { showOriginalID = $0 ? result.id : nil }
-                                           ),
-                                           hint: "按住对比")
-                            .frame(height: 210)
-                    } else {
-                        // 分析失败：原图兜底
-                        Image(uiImage: result.original)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(height: 210)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                    VStack(spacing: 4) {
+                        if let rendered = result.rendered {
+                            BeforeAfterPreview(rendered: rendered,
+                                               original: result.original,
+                                               showOriginal: Binding(
+                                                   get: { showOriginalID == result.id },
+                                                   set: { showOriginalID = $0 ? result.id : nil }
+                                               ),
+                                               hint: "按住对比")
+                                .frame(height: 210)
+                        } else {
+                            // 分析失败：原图兜底
+                            Image(uiImage: result.original)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: 210)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                        }
+
+                        // 分数 + 点评首条
+                        if let score = result.score {
+                            let coach = CompositionCoach.explain(
+                                analysis: result.context.analysis,
+                                plan: VariantRendering.plan(for: result.context, variant: .safety),
+                                mode: result.context.mode).first
+                            HStack(spacing: 6) {
+                                Text("\(score)")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color.accentGold)
+                                if let coach {
+                                    Text(coach)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.white.opacity(0.6))
+                                        .lineLimit(1)
+                                }
+                            }
+                            .padding(.horizontal, 4)
+                        }
                     }
                 }
             }

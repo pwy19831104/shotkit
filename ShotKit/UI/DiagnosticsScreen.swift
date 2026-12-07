@@ -8,6 +8,8 @@ struct DiagnosticsScreen: View {
     @ObservedObject var director: MasterDirector
     let onClose: () -> Void
 
+    @State private var statsRefresh = 0
+
     var body: some View {
         NavigationStack {
             List {
@@ -42,7 +44,14 @@ struct DiagnosticsScreen: View {
                     ForEach(ShotStats.shared.modeCounts(), id: \.mode.rawValue) { item in
                         row("场景 · \(item.mode.title)", "\(item.count)")
                     }
+                    Button("清零统计") {
+                        ShotStats.shared.reset()
+                        statsRefresh += 1
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(.red)
                 }
+                .id(statsRefresh)
                 Section("拍摄测试") {
                     Button("拍摄一张查看分辨率") {
                         camera.capture(plan: nil,
@@ -51,6 +60,9 @@ struct DiagnosticsScreen: View {
                                        analysis: nil,
                                        mode: .auto,
                                        visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+                    }
+                    if let processing = camera.lastProcessingTime {
+                        row("最近处理耗时", "\(Int(processing * 1000)) ms")
                     }
                     if let photo = camera.lastCapture {
                         row("成片尺寸", "\(Int(photo.image.size.width))×\(Int(photo.image.size.height))")
