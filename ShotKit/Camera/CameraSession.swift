@@ -617,7 +617,8 @@ final class CameraSession: NSObject, ObservableObject {
 
             // 熔断降级：跳过渲染直接存原图。
             if request?.skipRendering == true {
-                self.save(normalized, original: normalized, caption: "原图", context: context)
+                self.save(normalized, original: normalized, caption: "原图", context: context,
+                          hdr: request?.useBracket ?? false)
                 return
             }
 
@@ -636,7 +637,8 @@ final class CameraSession: NSObject, ObservableObject {
                 self.save(rendered,
                           original: normalized,
                           caption: request?.caption ?? "成片",
-                          context: context)
+                          context: context,
+                          hdr: request?.useBracket ?? false)
             } else {
                 // 渲染失败：计数熔断 + 回退保存原图（对标美摄渲染失败回退原始输入）。
                 DispatchQueue.main.async { self.renderHealth.recordFailure() }
@@ -645,7 +647,7 @@ final class CameraSession: NSObject, ObservableObject {
         }
     }
 
-    private func save(_ image: UIImage, original: UIImage, caption: String, context: RenderContext) {
+    private func save(_ image: UIImage, original: UIImage, caption: String, context: RenderContext, hdr: Bool = false) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
             guard let self else { return }
             guard status == .authorized || status == .limited else {
@@ -666,6 +668,8 @@ final class CameraSession: NSObject, ObservableObject {
                                                          original: original,
                                                          context: context)
                         self.captureCount += 1
+                        // 拍摄统计：为真机验收与调优提供数据。
+                        ShotStats.shared.recordShot(mode: context.mode, hdr: hdr)
                     } else {
                         self.lastError = error?.localizedDescription ?? "保存失败"
                     }

@@ -1753,3 +1753,74 @@ final class AnalysisCapabilitiesTests: XCTestCase {
         XCTAssertTrue(table.contains { $0.0 == "画幅" })
     }
 }
+
+// MARK: - v27 拍摄统计 + Stabilizer 复位
+
+final class ShotStatsTests: XCTestCase {
+    private func makeStats() -> ShotStats {
+        let suite = "test.stats.\(UUID().uuidString)"
+        let stats = ShotStats(store: UserDefaults(suiteName: suite)!)
+        stats.reset()
+        return stats
+    }
+
+    func testRecordShotCounts() {
+        let stats = makeStats()
+        stats.recordShot(mode: .portrait, hdr: false)
+        stats.recordShot(mode: .portrait, hdr: true)
+        stats.recordShot(mode: .landscape, hdr: false)
+
+        XCTAssertEqual(stats.totalShots, 3)
+        XCTAssertEqual(stats.hdrShots, 1)
+        XCTAssertEqual(stats.modeCount(.portrait), 2)
+        XCTAssertEqual(stats.modeCount(.landscape), 1)
+        XCTAssertEqual(stats.modeCounts().count, 2)
+    }
+
+    func testMomentAndBatch() {
+        let stats = makeStats()
+        stats.recordMoment()
+        stats.recordMoment()
+        stats.recordBatch(10)
+        XCTAssertEqual(stats.momentCaptures, 2)
+        XCTAssertEqual(stats.batchImages, 10)
+    }
+
+    func testPersistenceRoundTrip() {
+        let suite = "test.stats.persist.\(UUID().uuidString)"
+        let first = ShotStats(store: UserDefaults(suiteName: suite)!)
+        first.reset()
+        first.recordShot(mode: .night, hdr: true)
+
+        let second = ShotStats(store: UserDefaults(suiteName: suite)!)
+        XCTAssertEqual(second.totalShots, 1)
+        XCTAssertEqual(second.hdrShots, 1)
+        XCTAssertEqual(second.modeCount(.night), 1)
+    }
+}
+
+final class StabilizerResetTests: XCTestCase {
+    func testResetAdoptsNewFaceImmediately() {
+        var stabilizer = Stabilizer()
+        var first = FrameAnalysis()
+        first.face = CGRect(x: 0.10, y: 0.20, width: 0.20, height: 0.20)
+        _ = stabilizer.stabilize(first)
+
+        stabilizer.reset()
+        var second = FrameAnalysis()
+        second.face = CGRect(x: 0.65, y: 0.20, width: 0.20, height: 0.20)
+        let out = stabilizer.stabilize(second)
+        XCTAssertEqual(out.face!.minX, 0.65, accuracy: 0.001)
+    }
+
+    func testResetClearsMissingFaceHold() {
+        var stabilizer = Stabilizer()
+        var first = FrameAnalysis()
+        first.face = CGRect(x: 0.30, y: 0.30, width: 0.20, height: 0.20)
+        _ = stabilizer.stabilize(first)
+
+        stabilizer.reset()
+        let out = stabilizer.stabilize(FrameAnalysis())
+        XCTAssertNil(out.face)
+    }
+}

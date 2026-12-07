@@ -63,6 +63,19 @@ struct PhotoEditorScreen: View {
                             .padding(.horizontal, 16)
                     }
 
+                    // 分享当前成片
+                    if let shareImage = currentRender {
+                        ShareLink(item: Image(uiImage: shareImage),
+                                  preview: SharePreview("大师构图", image: Image(uiImage: shareImage))) {
+                            Label("分享", systemImage: "square.and.arrow.up")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .background(.black.opacity(0.36), in: Capsule())
+                        }
+                    }
+
                     HStack(spacing: 12) {
                         Button(action: saveAllVariants) {
                             Text("全部保存")
@@ -194,6 +207,12 @@ struct PhotoEditorScreen: View {
                 }
             }
         }
+    }
+
+    /// 当前选中变体的成片（分享用）。
+    private var currentRender: UIImage? {
+        if selected == .safety, renders[.safety] == nil { return image }
+        return renders[selected]
     }
 
     private var coachText: String {

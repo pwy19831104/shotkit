@@ -34,6 +34,15 @@ struct DiagnosticsScreen: View {
                         row(entry.0, entry.1)
                     }
                 }
+                Section("使用统计") {
+                    row("总拍摄", "\(ShotStats.shared.totalShots)")
+                    row("HDR 多帧", "\(ShotStats.shared.hdrShots)")
+                    row("自动抓拍", "\(ShotStats.shared.momentCaptures)")
+                    row("批量处理", "\(ShotStats.shared.batchImages) 张")
+                    ForEach(ShotStats.shared.modeCounts(), id: \.mode.rawValue) { item in
+                        row("场景 · \(item.mode.title)", "\(item.count)")
+                    }
+                }
                 Section("拍摄测试") {
                     Button("拍摄一张查看分辨率") {
                         camera.capture(plan: nil,
