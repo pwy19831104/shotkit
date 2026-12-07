@@ -52,6 +52,7 @@
 | E11 | 算法性能测试补齐 | 只有 2 个模块有吞吐基准 | ✅ v24 |
 | E12 | 能力位掩码 | Vision 请求全跑，无按场景裁剪 | ✅ v26 |
 | E14 | 人脸遮挡降级 | 遮脸时构图用残缺人脸框 | ✅ v26 |
+| E23 | 节流+跟踪门控 | BoxTracker 无决策接入点；检测节流与跟踪未联动 | ✅ v34 |
 | E13 | 检测+跟踪混合 | 全量检测每帧跑；无帧间跟踪短帧框 | ✅ v33 |
 | E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 | E16 | 成片分享 | 拍完只能存相册，无分享闭环 | ✅ v27 |
@@ -153,12 +154,21 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v34）
+## 下一批（v35）
 
-1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时）+ README 验收清单（已含预期值）上真机验证 A1-E22。
+1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时）+ README 验收清单（已含预期值）上真机验证 A1-E23。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E23 节流+跟踪门控 ✅
+
+- **TrackingGate**（`Core/TrackingGate.swift`）：E13 的决策组合器——全量 Vision 检测每 N 帧跑一次（第 1、N+1、2N+1… 帧），中间帧用 BoxTracker 速度外推保持构图框平滑。
+- 真机接入点：`CompositionAnalyzer.submit` 里 `gate.shouldRunDetection()` 为真时跑 Vision 并 `gate.update(...)`，为假时直接用 `gate.extrapolate()`；N 由 AnalysisThrottle.Policy.frameInterval 折算。
+- 边界修复：`x % N == 1 % N`（N=1 时每帧都检测，而不是永远不检测——单测 testDetectionEveryFrame 抓到）。
+- 吞吐基准：BoxTracker 1000 帧 × 3 框 `measure` 基准就位。
+- 测试 149 → 156。
+
 
 ## E13 检测+跟踪混合 ✅
 
