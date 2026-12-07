@@ -19,7 +19,7 @@ struct PhotoEditorScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let context {
+            if context != nil {
                 VStack(spacing: 14) {
                     header
 
