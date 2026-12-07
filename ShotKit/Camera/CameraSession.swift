@@ -72,7 +72,6 @@ final class CameraSession: NSObject, ObservableObject {
     private var zoomObservation: NSKeyValueObservation?
     private var hudTimer: Timer?
     private var configured = false
-    private var lastAnalysisTime: CFAbsoluteTime = 0
     private var pendingRequest: CaptureRequest?
     private var bracketPhotos: [AVCapturePhoto] = []
     private var bracketTotal = 0
@@ -445,10 +444,7 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
                        from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
-        let now = CFAbsoluteTimeGetCurrent()
-        guard now - lastAnalysisTime > 0.12 else { return } // ≈8 fps，够用且省电
-        lastAnalysisTime = now
-
+        // 节流交给 Analyzer 的热状态策略，这里只做缓冲与提数。
         let upright = CGSize(width: CVPixelBufferGetHeight(buffer),
                              height: CVPixelBufferGetWidth(buffer))
 

@@ -37,6 +37,8 @@ struct FrameAnalysis {
     var shadowClipping: CGFloat = 0
     /// 梯度清晰度 0...1，<0.15 视为偏软。
     var sharpness: CGFloat = 0
+    /// 人脸拍摄质量 0...1（Vision faceCaptureQuality），决定性瞬间用。
+    var faceQuality: CGFloat?
     /// 最近一次场景分类的前 N 个标签。
     var sceneLabels: [(identifier: String, confidence: CGFloat)] = []
     var processingTime: TimeInterval = 0

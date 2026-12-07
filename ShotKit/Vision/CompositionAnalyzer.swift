@@ -16,6 +16,7 @@ final class CompositionAnalyzer {
     private let saliencyRequest = VNGenerateAttentionBasedSaliencyImageRequest()
     private let horizonRequest = VNDetectHorizonRequest()
     private let classifyRequest = VNClassifyImageRequest()
+    private let qualityRequest = VNDetectFaceCaptureQualityRequest()
     private let textRequest: VNRecognizeTextRequest = {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .fast
@@ -23,8 +24,15 @@ final class CompositionAnalyzer {
         return request
     }()
 
-    /// 隔帧节流：脸+人体+亮度每帧；姿态/显著性/地平线每 2 帧；场景分类每 20 帧。
+    /// 隔帧节流：由热状态 + 实测耗时策略驱动。
     private var frameCounter = 0
+    private var lastAccepted = Date.distantPast
+    private var averageProcessing: TimeInterval = 0.08
+
+    private var currentPolicy: AnalysisThrottle.Policy {
+        AnalysisThrottle.policy(thermal: ProcessInfo.processInfo.thermalState,
+                                averageProcessing: averageProcessing)
+    }
 
     private static let jointMap: [VNHumanBodyPoseObservation.JointName: BodyPose.Joint] = [
         .nose: .nose,
@@ -55,6 +63,14 @@ final class CompositionAnalyzer {
         busy = true
         lock.unlock()
 
+        let policy = currentPolicy
+        let accepted = Date()
+        guard accepted.timeIntervalSince(lastAccepted) >= policy.frameInterval else {
+            finish()
+            return
+        }
+        lastAccepted = accepted
+
         queue.async { [weak self] in
             guard let self else { return }
             let started = CFAbsoluteTimeGetCurrent()
@@ -67,6 +83,7 @@ final class CompositionAnalyzer {
             analysis.imageSize = CGSize(width: pixelHeight, height: pixelWidth)
 
             let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:])
+            let policy = self.currentPolicy
 
             // 第一层：每帧必跑（脸 + 人体），主体不能丢。
             do {
@@ -75,15 +92,17 @@ final class CompositionAnalyzer {
                 // 识别失败也要把亮度信息交出去，构图不是唯一的事。
             }
 
-            // 第二层：隔帧跑，结果由 Stabilizer 保持。
-            if counter.isMultiple(of: 2) {
+            // 第二层：按策略隔帧跑，结果由 Stabilizer 保持。
+            if counter.isMultiple(of: policy.poseStride) {
                 do {
-                    try handler.perform([self.poseRequest, self.saliencyRequest, self.horizonRequest, self.textRequest])
+                    try handler.perform([self.poseRequest, self.saliencyRequest,
+                                         self.horizonRequest, self.textRequest,
+                                         self.qualityRequest])
                 } catch { }
             }
 
             // 第三层：约 2.5s 一次，只用于场景分流。
-            if counter.isMultiple(of: 20) {
+            if policy.classifyStride > 0, counter.isMultiple(of: policy.classifyStride) {
                 do {
                     try handler.perform([self.classifyRequest])
                 } catch { }
@@ -97,6 +116,10 @@ final class CompositionAnalyzer {
                 if let yaw = face.yaw {
                     analysis.faceYaw = CGFloat(yaw.doubleValue)
                 }
+            }
+
+            if let bestQuality = self.qualityRequest.results?.max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
+                analysis.faceQuality = CGFloat(bestQuality.faceCaptureQuality ?? 0)
             }
 
             if let human = (self.humanRequest.results ?? []).max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
@@ -152,6 +175,7 @@ final class CompositionAnalyzer {
             }
 
             analysis.processingTime = CFAbsoluteTimeGetCurrent() - started
+            averageProcessing = averageProcessing * 0.8 + analysis.processingTime * 0.2
 
             self.finish()
             DispatchQueue.main.async { completion(analysis) }

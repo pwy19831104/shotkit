@@ -758,3 +758,119 @@ final class GoldenRatioTests: XCTestCase {
         XCTAssertEqual(subjectCenter(in: plan, subject: analysis.salient!), 0.382, accuracy: 0.02)
     }
 }
+
+// MARK: - v7 热状态降频 / 陀螺仪水平 / 决定性瞬间
+
+final class AnalysisThrottleTests: XCTestCase {
+    func testCriticalThermalSlowsEverything() {
+        let policy = AnalysisThrottle.policy(thermal: .critical, averageProcessing: 0.05)
+        XCTAssertEqual(policy.frameInterval, 0.5)
+        XCTAssertEqual(policy.poseStride, 4)
+        XCTAssertEqual(policy.classifyStride, 0) // 分类停用
+    }
+
+    func testSeriousThermalStopsClassification() {
+        let policy = AnalysisThrottle.policy(thermal: .serious, averageProcessing: 0.05)
+        XCTAssertEqual(policy.classifyStride, 0)
+        XCTAssertEqual(policy.frameInterval, 0.3)
+    }
+
+    func testFairThermalKeepsBasics() {
+        let policy = AnalysisThrottle.policy(thermal: .fair, averageProcessing: 0.05)
+        XCTAssertEqual(policy.frameInterval, 0.2)
+        XCTAssertEqual(policy.poseStride, 2)
+        XCTAssertEqual(policy.classifyStride, 40)
+    }
+
+    func testNominalAdaptsToSlowProcessing() {
+        let fast = AnalysisThrottle.policy(thermal: .nominal, averageProcessing: 0.08)
+        XCTAssertEqual(fast.frameInterval, 0.12)
+        XCTAssertEqual(fast.classifyStride, 20)
+
+        let slow = AnalysisThrottle.policy(thermal: .nominal, averageProcessing: 0.30)
+        XCTAssertEqual(slow.frameInterval, 0.25)
+        XCTAssertEqual(slow.classifyStride, 40)
+    }
+}
+
+final class MotionTiltTests: XCTestCase {
+    func testRollToDegreesConversion() {
+        XCTAssertEqual(MotionTiltProvider.angle(fromRoll: 0), 0, accuracy: 0.001)
+        XCTAssertEqual(MotionTiltProvider.angle(fromRoll: .pi / 4), -45, accuracy: 0.001)
+        XCTAssertEqual(MotionTiltProvider.angle(fromRoll: -.pi / 6), 30, accuracy: 0.001)
+    }
+
+    func testFusionPrefersVisual() {
+        XCTAssertEqual(HorizonFusion.pick(visual: 2.5, motion: -3.0), 2.5)
+        XCTAssertEqual(HorizonFusion.pick(visual: nil, motion: -3.0), -3.0)
+        XCTAssertNil(HorizonFusion.pick(visual: nil, motion: nil))
+    }
+}
+
+final class MomentDetectorTests: XCTestCase {
+    func testLowQualityNeverPeaks() {
+        var detector = MomentDetector()
+        let state = detector.update(faceQuality: 0.3, sharpness: 0.2, now: 1_000)
+        XCTAssertFalse(state.isPeak)
+        XCTAssertFalse(state.captured)
+    }
+
+    func testRiseAndFallMarksPeakOnlyAtTop() {
+        var detector = MomentDetector()
+        let start = TimeInterval(1_000)
+
+        _ = detector.update(faceQuality: 0.5, sharpness: 0.5, now: start)
+        let rising = detector.update(faceQuality: 0.7, sharpness: 0.7, now: start + 0.2)
+        let peak = detector.update(faceQuality: 0.95, sharpness: 0.9, now: start + 0.4)
+        let falling = detector.update(faceQuality: 0.6, sharpness: 0.6, now: start + 0.6)
+
+        XCTAssertFalse(rising.isPeak) // 还没到窗口顶（0.7 < 0.95？其实是中间态）
+        XCTAssertTrue(peak.isPeak)
+        XCTAssertFalse(falling.isPeak)
+    }
+
+    func testWindowExpiresOldPeaks() {
+        var detector = MomentDetector()
+        let start = TimeInterval(1_000)
+
+        _ = detector.update(faceQuality: 0.95, sharpness: 0.95, now: start)
+        // 窗口 1.5s 过后，旧峰值过期，较低质量也能成为新峰值（若超阈值）
+        let later = detector.update(faceQuality: 0.8, sharpness: 0.8, now: start + 1.6)
+        XCTAssertTrue(later.isPeak)
+    }
+
+    func testAutoCaptureRespectsCooldown() {
+        var detector = MomentDetector()
+        detector.autoCaptureEnabled = true
+        let start = TimeInterval(1_000)
+
+        let first = detector.update(faceQuality: 0.95, sharpness: 0.95, now: start)
+        XCTAssertTrue(first.captured)
+
+        // 冷却期内再峰值也不触发
+        let second = detector.update(faceQuality: 0.98, sharpness: 0.98, now: start + 1.0)
+        XCTAssertTrue(second.isPeak)
+        XCTAssertFalse(second.captured)
+
+        // 冷却过后可再次触发
+        let third = detector.update(faceQuality: 0.97, sharpness: 0.97, now: start + 3.0)
+        XCTAssertTrue(third.captured)
+    }
+
+    func testNoFaceDiscountsSharpness() {
+        var detector = MomentDetector()
+        let withFace = detector.update(faceQuality: 0.8, sharpness: 0.8, now: 1_000)
+        var detector2 = MomentDetector()
+        let withoutFace = detector2.update(faceQuality: nil, sharpness: 0.8, now: 1_000)
+
+        XCTAssertEqual(withoutFace.quality, 0.8 * 0.6, accuracy: 0.001)
+        XCTAssertGreaterThan(withFace.quality, withoutFace.quality)
+    }
+
+    func testAutoCaptureDisabledByDefault() {
+        var detector = MomentDetector()
+        let state = detector.update(faceQuality: 0.99, sharpness: 0.99, now: 1_000)
+        XCTAssertTrue(state.isPeak)
+        XCTAssertFalse(state.captured)
+    }
+}

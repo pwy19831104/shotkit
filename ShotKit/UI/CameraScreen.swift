@@ -184,6 +184,13 @@ struct CameraScreen: View {
             Text("大师分")
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
+
+            // 决定性瞬间峰值指示
+            Image(systemName: "bolt.fill")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(director.moment.isPeak ? Color.accentGold : .white.opacity(0.18))
+                .scaleEffect(director.moment.isPeak ? 1.25 : 1.0)
+                .animation(.easeOut(duration: 0.25), value: director.moment.isPeak)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -233,10 +240,37 @@ struct CameraScreen: View {
                 .padding(.vertical, 8)
                 .background(.black.opacity(0.5), in: Capsule())
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if director.moment.isPeak {
+                HStack(spacing: 6) {
+                    Image(systemName: "bolt.fill").font(.system(size: 11, weight: .semibold))
+                    Text("最佳瞬间，现在！").font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(Color.accentGold)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.5), in: Capsule())
             }
             Spacer(minLength: 0)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { director.autoCaptureEnabled.toggle() }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: director.autoCaptureEnabled ? "bolt.circle.fill" : "bolt.circle")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("自动抓拍")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(director.autoCaptureEnabled ? Color.accentGold : Color.white.opacity(0.6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.36), in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .animation(.easeOut(duration: 0.2), value: director.hints.first)
+        .animation(.easeOut(duration: 0.2), value: director.moment.isPeak)
     }
 
     private var zoomRow: some View {

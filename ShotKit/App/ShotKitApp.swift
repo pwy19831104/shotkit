@@ -12,6 +12,7 @@ struct ShotKitApp: App {
 struct RootView: View {
     @StateObject private var camera = CameraSession()
     @StateObject private var director = MasterDirector()
+    private let tilt = MotionTiltProvider()
 
     var body: some View {
         CameraScreen(camera: camera, director: director)
@@ -22,10 +23,12 @@ struct RootView: View {
                     || ProcessInfo.processInfo.environment.keys.contains { $0.hasPrefix("XCTest") }
                 if !isTesting {
                     camera.start()
+                    tilt.start()
                 }
             }
             .onDisappear {
                 camera.stop()
+                tilt.stop()
             }
     }
 
@@ -39,6 +42,19 @@ struct RootView: View {
         }
         director.onExposureRequest = { [weak camera] bias in
             camera?.setExposureBias(bias)
+        }
+        tilt.onUpdate = { [weak director] degrees in
+            director?.updateMotionTilt(degrees)
+        }
+        director.onMomentCapture = { [weak director, weak camera] in
+            guard let director, let camera else { return }
+            camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
+                           aspect: director.aspect,
+                           look: director.effectiveMode.look,
+                           analysis: director.analysis,
+                           mode: director.effectiveMode,
+                           visible: director.currentVisible(),
+                           useBracket: director.shouldUseBracket)
         }
     }
 }

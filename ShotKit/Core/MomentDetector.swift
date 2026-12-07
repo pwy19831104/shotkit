@@ -1,0 +1,52 @@
+import CoreGraphics
+import Foundation
+
+/// 「决定性瞬间」检测：人脸质量 × 画面锐度做滑动窗口峰值。
+/// 峰值出现时 UI 提示；开启自动捕捉时触发一次快门（冷却防连拍）。
+struct MomentState: Equatable {
+    /// 当前瞬间质量 0...1。
+    var quality: CGFloat = 0
+    /// 当前帧是近窗口内的峰值。
+    var isPeak: Bool = false
+    /// 刚触发自动捕捉。
+    var captured: Bool = false
+}
+
+struct MomentDetector {
+    var window: TimeInterval = 1.5
+    var threshold: CGFloat = 0.72
+    var captureCooldown: TimeInterval = 2.5
+    var autoCaptureEnabled = false
+
+    private var samples: [(time: TimeInterval, quality: CGFloat)] = []
+    private var lastCapture = Date.distantPast
+
+    mutating func reset() {
+        samples.removeAll()
+        lastCapture = .distantPast
+    }
+
+    mutating func update(faceQuality: CGFloat?,
+                         sharpness: CGFloat,
+                         now: TimeInterval) -> MomentState {
+        // 质量 = min(脸质量, 锐度)：两项都好才算好瞬间。
+        // 没人脸时锐度权重打折，避免纯风景频繁触发。
+        let quality: CGFloat = faceQuality.map { min($0, sharpness) } ?? sharpness * 0.6
+
+        samples.removeAll { now - $0.time > window }
+        samples.append((now, quality))
+
+        let best = samples.map(\.quality).max() ?? 0
+        let isPeak = quality > 0.05 && quality >= best && quality >= threshold
+
+        var captured = false
+        if isPeak,
+           autoCaptureEnabled,
+           now - lastCapture.timeIntervalSince1970 > captureCooldown {
+            captured = true
+            lastCapture = Date(timeIntervalSince1970: now)
+        }
+
+        return MomentState(quality: quality, isPeak: isPeak, captured: captured)
+    }
+}

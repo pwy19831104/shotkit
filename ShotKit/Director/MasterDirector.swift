@@ -29,6 +29,24 @@ final class MasterDirector: ObservableObject {
     /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
     let preference = PreferenceLearner()
 
+    /// 决定性瞬间：人脸质量 × 锐度峰值。
+    @Published private(set) var moment = MomentState()
+    @Published var autoCaptureEnabled = false {
+        didSet { momentDetector.autoCaptureEnabled = autoCaptureEnabled }
+    }
+
+    /// 陀螺仪水平（视觉地平线缺失时的兜底）。
+    @Published private(set) var motionTilt: CGFloat?
+
+    /// 自动捕捉触发（仅决定性瞬间峰值时）。
+    var onMomentCapture: (() -> Void)?
+
+    private var momentDetector = MomentDetector()
+
+    func updateMotionTilt(_ degrees: CGFloat) {
+        motionTilt = degrees
+    }
+
     /// 大光比场景建议三连拍曝光融合（夜景/逆光）。
     var shouldUseBracket: Bool {
         guard let analysis else { return false }
@@ -78,8 +96,14 @@ final class MasterDirector: ObservableObject {
         guard now.timeIntervalSince(lastIngest) > 0.10 else { return }
         lastIngest = now
 
+        // 0. 陀螺仪兜底：视觉地平线缺失时（暗光）用设备姿态。
+        var input = raw
+        if input.horizonAngle == nil {
+            input.horizonAngle = HorizonFusion.pick(visual: nil, motion: motionTilt)
+        }
+
         // 1. 先去抖，再谈构图。
-        let analysis = stabilizer.stabilize(raw)
+        let analysis = stabilizer.stabilize(input)
         self.analysis = analysis
 
         let scene = mode == .auto ? Self.detect(analysis) : mode
@@ -101,6 +125,14 @@ final class MasterDirector: ObservableObject {
                                           analysisAspect: imageAspect)
         cropPlan = plan
         shotSize = plan.shotSize
+
+        // 1.5 决定性瞬间：峰值检测 + 自动捕捉。
+        moment = momentDetector.update(faceQuality: analysis.faceQuality,
+                                       sharpness: analysis.sharpness,
+                                       now: now.timeIntervalSince1970)
+        if moment.captured {
+            onMomentCapture?()
+        }
 
         let evaluation = CompositionRules.evaluate(analysis: analysis,
                                                    plan: plan,
