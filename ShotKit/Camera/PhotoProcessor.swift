@@ -85,7 +85,16 @@ enum PhotoProcessor {
 
     static func normalized(_ image: UIImage) -> UIImage {
         guard image.imageOrientation != .up, let cgImage = image.cgImage else { return image }
-        let size = CGSize(width: cgImage.width, height: cgImage.height)
+        // ±90° 旋转的 orientation：转正画布必须交换宽高。
+        // 竖拍照片的 CGImage 是 sensor 横方向（如 4032×3024），不交换会横向拉伸（v43 修复）。
+        let rotates90: Bool
+        switch image.imageOrientation {
+        case .right, .left, .rightMirrored, .leftMirrored: rotates90 = true
+        default: rotates90 = false
+        }
+        let size = rotates90
+            ? CGSize(width: cgImage.height, height: cgImage.width)
+            : CGSize(width: cgImage.width, height: cgImage.height)
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
         format.opaque = false
