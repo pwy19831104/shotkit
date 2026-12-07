@@ -1576,3 +1576,26 @@ final class PerformanceTests: XCTestCase {
         }
     }
 }
+
+// MARK: - v23 作品库容量管理
+
+extension CompositionLibraryTests {
+    func testCapacityLimitRemovesOldest() {
+        let (library, dir) = makeTempLibrary()
+        let image = makeImage()
+
+        for _ in 0..<(CompositionLibrary.maxRecords + 5) {
+            _ = library.add(image: image, aspect: .oneOne, look: .mono)
+        }
+
+        XCTAssertEqual(library.records().count, CompositionLibrary.maxRecords)
+        // 目录文件数 = 100 原图 + 100 缩略图 + index.json（最旧 5 张已清理）
+        let files = try! FileManager.default.contentsOfDirectory(atPath: dir.path)
+        XCTAssertEqual(files.count, CompositionLibrary.maxRecords * 2 + 1)
+        // 所有保留记录的文件仍可加载
+        for record in library.records() {
+            XCTAssertNotNil(library.loadImage(for: record))
+            XCTAssertNotNil(library.thumbnail(for: record))
+        }
+    }
+}

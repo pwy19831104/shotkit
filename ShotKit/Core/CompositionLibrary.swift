@@ -16,6 +16,9 @@ struct CompositionRecord: Codable, Identifiable, Equatable {
 final class CompositionLibrary {
     static let shared = CompositionLibrary()
 
+    /// 作品库容量上限：超出时自动删最旧（文件+记录），防止无界增长。
+    static let maxRecords = 100
+
     private let directory: URL
     private var indexURL: URL { directory.appendingPathComponent("index.json") }
 
@@ -62,6 +65,17 @@ final class CompositionLibrary {
                                        thumbName: thumbName)
         var records = records()
         records.append(record)
+
+        // 容量管理：超限删最旧（文件+记录）。
+        if records.count > Self.maxRecords {
+            let sorted = records.sorted { $0.createdAt > $1.createdAt }
+            for old in sorted.dropFirst(Self.maxRecords) {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(old.fileName))
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(old.thumbName))
+            }
+            records = Array(sorted.prefix(Self.maxRecords))
+        }
+
         saveIndex(records)
         return record
     }
