@@ -13,6 +13,7 @@ struct CameraScreen: View {
     @State private var recentPhoto: CapturedPhoto?
     @State private var showLibrary = false
     @State private var showCompositions = false
+    @State private var isVideoMode = false
     @State private var showDiagnostics = false
     @AppStorage("shotkit.onboarding.done") private var onboardingDone = false
 
@@ -216,6 +217,16 @@ struct CameraScreen: View {
                 Spacer(minLength: 0)
                 scoreBadge
                 Button {
+                    isVideoMode.toggle()
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Image(systemName: isVideoMode ? "video.fill" : "video")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isVideoMode ? Color.black : Color.white.opacity(0.8))
+                        .padding(7)
+                        .background(isVideoMode ? Color.accentGold : Color.black.opacity(0.36), in: Circle())
+                }
+                Button {
                     showDiagnostics = true
                 } label: {
                     Image(systemName: "gearshape")
@@ -342,6 +353,9 @@ struct CameraScreen: View {
                         Text("最佳瞬间，现在！").font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundStyle(Color.accentGold)
+                }
+                if isVideoMode {
+                    VideoMasterBar(camera: camera)
                 }
 
                 // 构图教学：为什么这样裁（拍后点评同源）
@@ -635,5 +649,67 @@ struct PermissionView: View {
             .tint(.white)
             .foregroundStyle(.black)
         }
+    }
+}
+
+// MARK: - 视频大师模式条（P2-视频大师接线）
+
+/// 视频模式建议条：决策提示 + 录制按钮。
+/// 模拟器可完整验证 UI 与状态流转；真实录制需真机相机。
+struct VideoMasterBar: View {
+    @ObservedObject var camera: CameraSession
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if let directive = camera.videoDirective {
+                Text(adviceText(directive))
+                    .font(.system(size: 11, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(.black.opacity(0.42), in: Capsule())
+            }
+            Button {
+                if camera.isRecording {
+                    camera.stopRecording()
+                } else {
+                    camera.startRecording()
+                }
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(camera.isRecording ? Color.red : Color.white)
+                        .frame(width: 10, height: 10)
+                    Text(camera.isRecording ? "停止录制" : "开始录制")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(camera.isRecording ? Color.red : Color.black)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(camera.isRecording ? Color.white : Color.accentGold, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func adviceText(_ directive: VideoDirective) -> String {
+        var parts: [String] = []
+        switch directive.zoomAdvice {
+        case .tooFast: parts.append("变焦过快，放慢节奏")
+        case .slowPush: parts.append("可缓慢推近")
+        case .slowPull: parts.append("可缓慢拉远")
+        case .holdZoom: break
+        }
+        switch directive.stabilityAdvice {
+        case .useSupport: parts.append("建议上稳定器")
+        case .steady: break
+        }
+        switch directive.timing.advice {
+        case .readyToCut: parts.append("画面已静止，可收镜")
+        case .hold, .keepRolling: break
+        }
+        return parts.isEmpty ? "画面稳定，保持当前构图" : parts.joined(separator: " · ")
     }
 }

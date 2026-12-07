@@ -83,6 +83,16 @@ final class CameraSession: NSObject, ObservableObject {
     private let analyzer = CompositionAnalyzer()
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
+    /// 视频大师模式：录制输出（P2-视频大师接线）。
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private var videoDirector = VideoDirector()
+    private var lastCropRect: CGRect?
+    private var lastZoom: CGFloat = 1
+    private var lastDriveTime: TimeInterval = 0
+
+    @Published private(set) var isRecording = false
+    /// 每帧视频大师决策结果（UI 建议条展示）。
+    @Published private(set) var videoDirective: VideoDirective?
 
     private var device: AVCaptureDevice?
     private weak var previewLayer: AVCaptureVideoPreviewLayer?
@@ -273,6 +283,9 @@ final class CameraSession: NSObject, ObservableObject {
             throw CameraFailure.configuration("无法添加预览分析输出")
         }
         session.addOutput(videoOutput)
+        if session.canAddOutput(movieOutput) {
+            session.addOutput(movieOutput)
+        }
         videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
 
         let observation = device.observe(\.videoZoomFactor, options: [.new]) { [weak self] _, change in
@@ -541,6 +554,59 @@ final class CameraSession: NSObject, ObservableObject {
             result.append(Character(UnicodeScalar(UInt8(value))))
         }
         return identifier
+    }
+
+    // MARK: - 视频大师模式（P2 接线）
+
+    /// 每帧驱动视频大师决策：构图变化/变焦速率 → 曝光缓动/切镜时机/节奏建议。
+    /// 模拟器可跑（无相机，directive 仅不随帧更新）；真机录帧时同步生效。
+    func driveVideoDirective(cropRect: CGRect?, zoom: CGFloat, exposureEV: Float,
+                             motionIntensity: CGFloat, now: TimeInterval) {
+        var compositionChange: CGFloat = 0
+        if let rect = cropRect {
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            if let last = lastCropRect {
+                let lastCenter = CGPoint(x: last.midX, y: last.midY)
+                compositionChange = hypot(center.x - lastCenter.x, center.y - lastCenter.y)
+            }
+            lastCropRect = rect
+        }
+        let dt = max(now - lastDriveTime, 0.001)
+        let zoomRate = (zoom - lastZoom) / CGFloat(dt)
+        lastZoom = zoom
+        lastDriveTime = now
+
+        videoDirective = videoDirector.direct(exposure: exposureEV,
+                                              compositionChange: compositionChange,
+                                              zoomRate: zoomRate,
+                                              motionIntensity: motionIntensity,
+                                              now: now,
+                                              currentRamp: videoDirective?.ramp)
+    }
+
+    /// 开始录制（真机生效；模拟器无相机，仅状态与 UI 逻辑可验证）。
+    func startRecording() {
+        guard !isRecording else { return }
+        sessionQueue.async { [weak self] in
+            guard let self, self.session.isRunning else { return }
+            let url = Self.temporaryMovieURL()
+            self.movieOutput.startRecording(to: url, recordingDelegate: self)
+            DispatchQueue.main.async { self.isRecording = true }
+        }
+    }
+
+    /// 停止录制。
+    func stopRecording() {
+        guard isRecording else { return }
+        sessionQueue.async { [weak self] in
+            self?.movieOutput.stopRecording()
+            DispatchQueue.main.async { self?.isRecording = false }
+        }
+    }
+
+    private static func temporaryMovieURL() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("shotkit-\(Int(Date.timeIntervalSinceReferenceDate)).mov")
     }
 
     private func startHUD() {
@@ -815,5 +881,22 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
         finishCapture(images[1],
                       fusion: PhotoProcessor.FusionInputs(dark: images[0], bright: images[2]),
                       request: request)
+    }
+}
+
+// MARK: - 视频录制回调
+
+extension CameraSession: AVCaptureFileOutputRecordingDelegate {
+    func fileOutput(_ output: AVCaptureFileOutput,
+                    didFinishRecordingTo outputFileURL: URL,
+                    from connections: [AVCaptureConnection],
+                    error: Error?) {
+        DispatchQueue.main.async {
+            self.isRecording = false
+            // 真机接入点：保存到相册（PHPhotoLibrary）或交给成片管线。
+            if let error {
+                self.lastError = "录制失败：\(error.localizedDescription)"
+            }
+        }
     }
 }

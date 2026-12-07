@@ -44,6 +44,12 @@ struct RootView: View {
             // 手动曝光锁定：锁定时自动构图不得调整曝光（P0-④）。
             guard camera.lockPolicy.autoAdjustmentAllowed else { return }
             director.ingest(analysis, zoom: camera.currentZoom, maxZoom: camera.maxZoom)
+            // 视频大师决策驱动（P2-视频大师接线）：每帧分析驱动曝光缓动/切镜/节奏建议。
+            camera.driveVideoDirective(cropRect: director.cropPlan?.rect,
+                                       zoom: camera.currentZoom,
+                                       exposureEV: Float(camera.hud.ev) ?? 0,
+                                       motionIntensity: 0,
+                                       now: Date.timeIntervalSinceReferenceDate)
         }
         director.onZoomRequest = { [weak camera] zoom in
             camera?.setZoom(zoom, animated: true)
