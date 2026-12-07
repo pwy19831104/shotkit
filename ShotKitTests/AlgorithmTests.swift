@@ -874,3 +874,88 @@ final class MomentDetectorTests: XCTestCase {
         XCTAssertFalse(state.captured)
     }
 }
+
+// MARK: - A19 相册照片一键大师构图
+
+final class StaticPhotoAnalyzerTests: XCTestCase {
+    private func makePortrait(left: UIColor, right: UIColor) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: 1080, height: 1920)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            left.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920))
+            right.setFill()
+            context.fill(CGRect(x: 540, y: 0, width: 540, height: 1920))
+        }
+    }
+
+    /// 竖图左白右黑 → 顺时针旋转 90° 后：原图左边（白）在缓冲区顶部（顶部朝右）。
+    func testBufferRotatesContentClockwise() {
+        let image = makePortrait(left: .white, right: .black)
+        guard let buffer = StaticPhotoAnalyzer.makeBuffer(from: image) else {
+            XCTFail("buffer 创建失败")
+            return
+        }
+
+        // 1080×1920 → scale=1，旋转后 1920×1080
+        XCTAssertEqual(CVPixelBufferGetWidth(buffer), 1920)
+        XCTAssertEqual(CVPixelBufferGetHeight(buffer), 1080)
+
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else {
+            XCTFail("Y 平面为空")
+            return
+        }
+        let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        let pointer = base.assumingMemoryBound(to: UInt8.self)
+
+        // 旋转后：原图左边（白）→ 缓冲区顶部。顶部行应亮、底部行应暗。
+        let topLuma = pointer[0]
+        let bottomLuma = pointer[(1080 - 1) * bytesPerRow]
+        XCTAssertGreaterThan(topLuma, 180, "顶部应为白色（原图左边）")
+        XCTAssertLessThan(bottomLuma, 80, "底部应为黑色（原图右边）")
+    }
+
+    func testVariantRenderingProducesAspectRatio() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.5, y: 0.34)
+        analysis.brightness = 0.5
+
+        let context = VariantRendering.Context(analysis: analysis,
+                                               mode: .portrait,
+                                               aspect: .fourFive,
+                                               look: .natural,
+                                               analysisAspect: 1080.0 / 1920.0,
+                                               visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1920)).image { context in
+            UIColor.gray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920))
+        }
+
+        let rendered = VariantRendering.render(image: image, context: context, variant: .safety)
+        XCTAssertNotNil(rendered)
+        let ratio = rendered!.size.width / rendered!.size.height
+        XCTAssertEqual(ratio, 4.0 / 5.0, accuracy: 0.02)
+    }
+
+    func testAnalyzeStaticPhotoCompletes() {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1920)).image { context in
+            UIColor(white: 0.5, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920))
+        }
+
+        let expectation = expectation(description: "static analysis")
+        StaticPhotoAnalyzer.analyze(image) { analysis in
+            XCTAssertEqual(analysis.imageAspect, 1080.0 / 1920.0, accuracy: 0.01)
+            XCTAssertEqual(analysis.brightness, 0.5, accuracy: 0.06)
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 30)
+    }
+}

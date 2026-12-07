@@ -12,6 +12,16 @@ struct ReviewScreen: View {
     @State private var selected: CropVariant = .safety
     @State private var savedVariants: Set<String> = []
 
+    private var context: VariantRendering.Context {
+        let context = photo.context
+        return VariantRendering.Context(analysis: context.analysis,
+                                        mode: context.mode,
+                                        aspect: context.aspect,
+                                        look: context.look,
+                                        analysisAspect: context.analysisAspect,
+                                        visible: context.visible)
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -39,13 +49,11 @@ struct ReviewScreen: View {
                 )
                 .padding(.horizontal, 12)
 
-                // 变体选择条
-                HStack(spacing: 10) {
-                    ForEach(CropVariant.allCases) { variant in
-                        variantButton(variant)
-                    }
+                VariantStrip(selected: selected,
+                             safetyImage: photo.image,
+                             renders: variantRenders) { variant in
+                    selected = variant
                 }
-                .padding(.horizontal, 12)
 
                 HStack(spacing: 16) {
                     Button(action: saveSelected) {
@@ -85,67 +93,12 @@ struct ReviewScreen: View {
         return selected == .safety ? "再次保存「\(selected.title)」" : "保存「\(selected.title)」"
     }
 
-    private func variantButton(_ variant: CropVariant) -> some View {
-        let isSelected = selected == variant
-        return Button {
-            selected = variant
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(.white.opacity(isSelected ? 0.22 : 0.08))
-                        .frame(width: 78, height: 78)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(isSelected ? Color.accentGold : .white.opacity(0.2),
-                                              lineWidth: isSelected ? 2 : 0.5)
-                        )
-
-                    if variant == .safety {
-                        Image(uiImage: photo.image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    } else if let render = variantRenders[variant] {
-                        Image(uiImage: render)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    } else {
-                        ProgressView().tint(.white)
-                    }
-                }
-
-                HStack(spacing: 3) {
-                    Image(systemName: variant.symbol)
-                        .font(.system(size: 9, weight: .semibold))
-                    Text(variant.title)
-                        .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                }
-                .foregroundStyle(isSelected ? Color.accentGold : .white.opacity(0.8))
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
     private func renderVariants() {
         for variant in [CropVariant.closeUp, CropVariant.room] {
-            let context = photo.context
-            let plan = CropPlanner.plan(analysis: context.analysis,
-                                        mode: context.mode,
-                                        aspect: context.aspect,
-                                        visible: context.visible,
-                                        analysisAspect: context.analysisAspect,
-                                        fillMultiplier: variant.fillMultiplier)
             DispatchQueue.global(qos: .userInitiated).async {
-                let rendered = PhotoProcessor.render(image: photo.original,
-                                                     crop: plan.rect,
-                                                     analysisAspect: context.analysisAspect,
-                                                     aspect: context.aspect,
-                                                     look: context.look)
+                let rendered = VariantRendering.render(image: photo.original,
+                                                       context: context,
+                                                       variant: variant)
                 if let rendered {
                     DispatchQueue.main.async {
                         variantRenders[variant] = rendered

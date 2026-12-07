@@ -54,6 +54,7 @@ final class CompositionAnalyzer {
 
     func submit(_ buffer: CVPixelBuffer,
                 orientation: CGImagePropertyOrientation,
+                upright: Bool = true,
                 completion: @escaping (FrameAnalysis) -> Void) {
         lock.lock()
         if busy {
@@ -80,7 +81,12 @@ final class CompositionAnalyzer {
 
             let pixelWidth = CVPixelBufferGetWidth(buffer)
             let pixelHeight = CVPixelBufferGetHeight(buffer)
-            analysis.imageSize = CGSize(width: pixelHeight, height: pixelWidth)
+            if upright {
+                // 相机横帧：内容向右倒，竖屏尺寸 = 宽高互换
+                analysis.imageSize = CGSize(width: pixelHeight, height: pixelWidth)
+            } else {
+                analysis.imageSize = CGSize(width: pixelWidth, height: pixelHeight)
+            }
 
             let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: orientation, options: [:])
             let policy = self.currentPolicy

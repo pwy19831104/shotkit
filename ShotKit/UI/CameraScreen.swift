@@ -10,6 +10,7 @@ struct CameraScreen: View {
     @State private var flash = false
     @State private var pinchBaseZoom: CGFloat?
     @State private var recentPhoto: CapturedPhoto?
+    @State private var showLibrary = false
 
     var body: some View {
         ZStack {
@@ -49,6 +50,9 @@ struct CameraScreen: View {
             ReviewScreen(photo: photo,
                          onClose: { camera.lastCapture = nil },
                          onChoose: { variant in director.record(variant) })
+        }
+        .fullScreenCover(isPresented: $showLibrary) {
+            PhotoLibraryFlow { showLibrary = false }
         }
     }
 
@@ -306,6 +310,18 @@ struct CameraScreen: View {
             } label: {
                 Text(director.aspect.title)
                     .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.36), in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showLibrary = true
+            } label: {
+                Image(systemName: "photo.on.rectangle")
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
