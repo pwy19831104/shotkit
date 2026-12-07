@@ -60,10 +60,22 @@ struct ReviewScreen: View {
                         .transition(.opacity)
                 }
 
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Button(action: saveAllVariants) {
+                        Text("全部保存")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(canSaveAll ? Color.white.opacity(0.16) : Color.white.opacity(0.06),
+                                        in: Capsule())
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSaveAll)
+
                     Button(action: saveSelected) {
                         Text(saveTitle)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 13, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .background(.white, in: Capsule())
@@ -74,7 +86,7 @@ struct ReviewScreen: View {
 
                     Button(action: onClose) {
                         Text("完成")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 13, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .background(.white.opacity(0.16), in: Capsule())
@@ -82,7 +94,7 @@ struct ReviewScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 24)
             }
             .padding(.vertical, 16)
         }
@@ -96,6 +108,37 @@ struct ReviewScreen: View {
             return "已保存"
         }
         return selected == .safety ? "再次保存「\(selected.title)」" : "保存「\(selected.title)」"
+    }
+
+    private var canSaveAll: Bool {
+        variantRenders[.closeUp] != nil && variantRenders[.room] != nil
+    }
+
+    /// 一键保存三变体（安全 + 特写 + 留白）。
+    private func saveAllVariants() {
+        guard canSaveAll,
+              let closeUp = variantRenders[.closeUp],
+              let room = variantRenders[.room] else { return }
+        let images = [photo.image, closeUp, room]
+
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges {
+                for image in images {
+                    PHAssetChangeRequest.creationRequestForAsset(from: image)
+                }
+            } completionHandler: { success, _ in
+                DispatchQueue.main.async {
+                    if success {
+                        for variant in CropVariant.allCases {
+                            savedVariants.insert(variant.rawValue)
+                            onChoose(variant)
+                        }
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                }
+            }
+        }
     }
 
     private var coachText: String {

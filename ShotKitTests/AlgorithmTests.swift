@@ -1532,3 +1532,47 @@ final class CompositionCoachTests: XCTestCase {
         XCTAssertTrue(text.contains("成片用原画面"))
     }
 }
+
+// MARK: - v19 性能基准
+
+final class PerformanceTests: XCTestCase {
+    private func faceAnalysis() -> FrameAnalysis {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.5, y: 0.34)
+        analysis.brightness = 0.5
+        return analysis
+    }
+
+    /// 不设 baseline（CI 波动），仅供性能回归观测。
+    func testCropPlannerThroughput() {
+        let analysis = faceAnalysis()
+        measure {
+            for _ in 0..<200 {
+                _ = CropPlanner.plan(analysis: analysis,
+                                     mode: .portrait,
+                                     aspect: .fourFive,
+                                     visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                     analysisAspect: 1080.0 / 1920.0)
+            }
+        }
+    }
+
+    func testCompositionRulesThroughput() {
+        let analysis = faceAnalysis()
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: 1080.0 / 1920.0)
+        measure {
+            for _ in 0..<200 {
+                _ = CompositionRules.evaluate(analysis: analysis,
+                                              plan: plan,
+                                              mode: .portrait,
+                                              visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+        }
+    }
+}
