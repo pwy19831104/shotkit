@@ -638,3 +638,123 @@ final class CompositionIntelligenceTests: XCTestCase {
         XCTAssertGreaterThan(good.score, bad.score + 5)
     }
 }
+
+// MARK: - A9 引导线/对称 + 黄金分割
+
+final class GeometryFeaturesTests: XCTestCase {
+    private func grid(_ fill: (Int, Int) -> CGFloat) -> [[CGFloat]] {
+        (0..<16).map { col in (0..<24).map { row in fill(col, row) } }
+    }
+
+    func testSymmetricGridScoresHigh() {
+        let symmetric = grid { col, row in
+            CGFloat(0.3 + Double((col + row) % 3) * 0.05)
+        }
+        // 镜像一致 → 高分
+        XCTAssertGreaterThanOrEqual(GeometryFeatures.symmetry(grid: symmetric)!, 0.95)
+    }
+
+    func testAsymmetricGridScoresLower() {
+        let asymmetric = grid { col, row in col < 8 ? 0.2 : 0.8 }
+        let score = GeometryFeatures.symmetry(grid: asymmetric)!
+        XCTAssertLessThan(score, 0.6)
+        XCTAssertGreaterThan(score, 0.3)
+    }
+
+    func testLeadingLineDetectsRightDownDiagonal() {
+        // 左上 → 右下亮带（row ≈ col*1.5）
+        let diagonal = grid { col, row in
+            abs(CGFloat(row) - CGFloat(col) * 1.5) < 1.2 ? 0.8 : 0.2
+        }
+        let line = GeometryFeatures.leadingLine(grid: diagonal)
+        XCTAssertNotNil(line)
+        XCTAssertGreaterThan(line!.strength, 0.35)
+        XCTAssertGreaterThan(line!.slope, 0.2)
+    }
+
+    func testLeadingLineDetectsRightUpDiagonal() {
+        // 左下 → 右上亮带（row ≈ (15-col)*1.5）
+        let diagonal = grid { col, row in
+            abs(CGFloat(row) - CGFloat(15 - col) * 1.5) < 1.2 ? 0.8 : 0.2
+        }
+        let line = GeometryFeatures.leadingLine(grid: diagonal)
+        XCTAssertNotNil(line)
+        XCTAssertLessThan(line!.slope, -0.2)
+    }
+}
+
+final class GoldenRatioTests: XCTestCase {
+    private func landscapeAnalysis() -> FrameAnalysis {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        // height 0.12 → cropHeight = 0.5 → cropWidth ≈ 0.67 < 1，锚点才能生效
+        analysis.salient = CGRect(x: 0.35, y: 0.44, width: 0.30, height: 0.12)
+        analysis.brightness = 0.5
+        return analysis
+    }
+
+    private func makePlan(for analysis: FrameAnalysis) -> CropPlan {
+        CropPlanner.plan(analysis: analysis,
+                         mode: .landscape,
+                         aspect: .threeFour,
+                         visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                         analysisAspect: 1080.0 / 1920.0)
+    }
+
+    /// 主体在裁切框内的相对水平位置。
+    private func subjectCenter(in plan: CropPlan, subject: CGRect) -> CGFloat {
+        (subject.midX - plan.rect.minX) / plan.rect.width
+    }
+
+    func testEnvironmentDefaultsToGoldenRatioAnchor() {
+        let plan = makePlan(for: landscapeAnalysis())
+        XCTAssertEqual(subjectCenter(in: plan, subject: landscapeAnalysis().salient!),
+                       0.382, accuracy: 0.02)
+    }
+
+    func testLeadingLineRightUpPutsSubjectRight() {
+        var analysis = landscapeAnalysis()
+        analysis.leadingLine = LeadingLine(slope: -0.6, strength: 0.5)
+        let plan = makePlan(for: analysis)
+        XCTAssertEqual(subjectCenter(in: plan, subject: analysis.salient!), 0.618, accuracy: 0.02)
+    }
+
+    func testLeadingLineRightDownPutsSubjectLeft() {
+        var analysis = landscapeAnalysis()
+        analysis.leadingLine = LeadingLine(slope: 0.6, strength: 0.5)
+        let plan = makePlan(for: analysis)
+        XCTAssertEqual(subjectCenter(in: plan, subject: analysis.salient!), 0.382, accuracy: 0.02)
+    }
+
+    func testSymmetryOverridesAnchorToCenter() {
+        var analysis = landscapeAnalysis()
+        analysis.symmetry = 0.9
+        analysis.leadingLine = LeadingLine(slope: -0.6, strength: 0.5) // 对称优先级更高
+        let plan = makePlan(for: analysis)
+        XCTAssertEqual(subjectCenter(in: plan, subject: analysis.salient!), 0.5, accuracy: 0.02)
+    }
+
+    func testSymmetryOffsetLowersScoreAndHints() {
+        var analysis = landscapeAnalysis()
+        analysis.symmetry = 0.9
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let plan = makePlan(for: analysis)
+
+        // 手工偏移主体到左侧（偏离中线），构造「不对称构图」变体
+        var offAnalysis = analysis
+        offAnalysis.salient = CGRect(x: 0.05, y: 0.44, width: 0.30, height: 0.12)
+        let offPlan = makePlan(for: offAnalysis)
+
+        let centered = CompositionRules.evaluate(analysis: analysis, plan: plan, mode: .landscape, visible: visible)
+        let offset = CompositionRules.evaluate(analysis: offAnalysis, plan: offPlan, mode: .landscape, visible: visible)
+        XCTAssertGreaterThan(centered.score, offset.score)
+        XCTAssertTrue(offset.hints.contains { $0.contains("对称") })
+    }
+
+    func testWeakLeadingLineDoesNotMoveAnchor() {
+        var analysis = landscapeAnalysis()
+        analysis.leadingLine = LeadingLine(slope: -0.6, strength: 0.2) // 低于阈值
+        let plan = makePlan(for: analysis)
+        XCTAssertEqual(subjectCenter(in: plan, subject: analysis.salient!), 0.382, accuracy: 0.02)
+    }
+}

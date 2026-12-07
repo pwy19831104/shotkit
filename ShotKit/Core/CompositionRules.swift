@@ -51,8 +51,32 @@ enum CompositionRules {
                 ?? relative.minY + relative.height * 0.30
             let eyeX = analysis.eyeCenter.map { ($0.x - crop.minX) / crop.width }
                 ?? relative.midX
-            weighted += clamp01(1 - placementDistance(x: eyeX, y: eyeY) / 0.30) * 0.14
-            total += 0.14
+            weighted += clamp01(1 - placementDistance(x: eyeX, y: eyeY) / 0.30) * 0.12
+            total += 0.12
+
+            // 引导线：主体落在引导线延伸的对侧才有「顺着看出去」的流动感。
+            if let line = analysis.leadingLine, line.strength > 0.35,
+               mode == .landscape || mode == .street {
+                let aligned: Bool
+                if line.slope > 0.25 {
+                    aligned = relative.midX < 0.5
+                } else if line.slope < -0.25 {
+                    aligned = relative.midX > 0.5
+                } else {
+                    aligned = true
+                }
+                weighted += (aligned ? 1 : 0.4) * 0.04
+                total += 0.04
+            }
+
+            // 对称场景：主体偏离中线就扣分，提示往中间站。
+            if mode != .portrait,
+               let symmetry = analysis.symmetry, symmetry > 0.72 {
+                let offset = abs(relative.midX - 0.5)
+                weighted += clamp01(1 - offset / 0.30) * 0.05
+                total += 0.05
+                if offset > 0.12 { issues.append((1, "对称场景，往中间站一点")) }
+            }
 
             if fill > target * 1.45 { issues.append((3, "后退半步，主体太满了")) }
             if fill < target * 0.62 { issues.append((2, "靠近一点，主体会更突出")) }
@@ -131,9 +155,13 @@ enum CompositionRules {
         return Result(score: score, hints: Array(hints))
     }
 
-    /// 人像构图：水平允许「居中」或「三分」，垂直希望眼睛落在上方 1/5 附近。
+    /// 人像构图：水平允许「居中」「三分」「黄金分割（0.382/0.618）」，垂直希望眼睛落在上方 1/5 附近。
     private static func placementDistance(x: CGFloat, y: CGFloat) -> CGFloat {
-        let horizontal = min(abs(x - 0.5), abs(x - 1.0 / 3.0), abs(x - 2.0 / 3.0))
+        let horizontal = min(abs(x - 0.5),
+                             abs(x - 1.0 / 3.0),
+                             abs(x - 2.0 / 3.0),
+                             abs(x - 0.382),
+                             abs(x - 0.618))
         let vertical = abs(y - 0.22)
         return hypot(horizontal, vertical * 0.8)
     }

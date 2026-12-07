@@ -13,6 +13,9 @@ struct Stabilizer {
     private var horizonRow: CGFloat?
     private var brightness: CGFloat?
     private var faceLuma: CGFloat?
+    private var symmetry: CGFloat?
+    private var lineSlope: CGFloat?
+    private var lineStrength: CGFloat?
     private var crop: CGRect?
 
     mutating func reset() {
@@ -85,6 +88,18 @@ struct Stabilizer {
         let faceTone = Self.smoothed(raw.faceLuma, previous: faceLuma, alpha: 0.30, snap: 0.45)
         output.faceLuma = faceTone.value
         faceLuma = faceTone.stored
+
+        let symmetryValue = Self.smoothed(raw.symmetry, previous: symmetry, alpha: 0.25, snap: 0.30)
+        output.symmetry = symmetryValue.value
+        symmetry = symmetryValue.stored
+
+        let slope = Self.smoothed(raw.leadingLine?.slope, previous: lineSlope, alpha: 0.15, snap: 0.80)
+        let strength = Self.smoothed(raw.leadingLine?.strength, previous: lineStrength, alpha: 0.25, snap: 0.30)
+        lineSlope = slope.stored
+        lineStrength = strength.stored
+        if let slope = slope.value, let strength = strength.value {
+            output.leadingLine = LeadingLine(slope: slope, strength: strength)
+        }
 
         return output
     }

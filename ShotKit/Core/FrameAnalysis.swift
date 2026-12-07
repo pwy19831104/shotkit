@@ -22,6 +22,10 @@ struct FrameAnalysis {
     var horizonAngle: CGFloat?
     /// 地平线位置，0 = 画面顶部。
     var horizonRow: CGFloat?
+    /// 竖直对称性 0...1，高 = 对称场景（建筑/倒影）。
+    var symmetry: CGFloat?
+    /// 引导线主方向（道路/栏杆/建筑边缘）。
+    var leadingLine: LeadingLine?
     /// 平均亮度 0...1。
     var brightness: CGFloat = 0.5
     /// 亮度标准差，用来判断画面是否「发灰」。

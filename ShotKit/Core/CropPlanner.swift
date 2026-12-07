@@ -105,13 +105,30 @@ enum CropPlanner {
             cropHeight = (cropWidth / normalizedRatio).clamped(to: 0...visible.height)
         }
 
-        // 水平：合影与单人居中；环境类给主体留出「看向空间」；人像按视线留白。
+        // 水平：合影与单人居中；黄金分割/引导线/对称场景各有其锚点；人像按视线留白。
         var anchor: CGFloat = 0.5
         if !isGroup {
             if isFace, let yaw = analysis.faceYaw, abs(yaw) > 0.22 {
-                anchor = yaw > 0 ? 0.42 : 0.58
+                anchor = yaw > 0 ? 0.382 : 0.618 // 视线留白用黄金分割锚点
+            } else if let line = analysis.leadingLine,
+                      line.strength > 0.35,
+                      mode == .landscape || mode == .street {
+                // 引导线向右上（主体应在右上）→ 锚点 0.618；向右下 → 0.382
+                if line.slope > 0.25 {
+                    anchor = 0.382
+                } else if line.slope < -0.25 {
+                    anchor = 0.618
+                } else {
+                    anchor = 0.5
+                }
             } else if !isFace && mode != .portrait && mode != .auto {
-                anchor = 0.42
+                anchor = 0.382 // 环境类默认黄金分割，替代旧的 0.42
+            }
+
+            // 对称场景锁中线，覆盖其他锚点。
+            if mode != .portrait,
+               let symmetry = analysis.symmetry, symmetry > 0.72 {
+                anchor = 0.5
             }
         }
         var originX = subject.midX - cropWidth * anchor

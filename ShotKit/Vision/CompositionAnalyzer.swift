@@ -145,6 +145,12 @@ final class CompositionAnalyzer {
                 analysis.horizonRow = horizon.row
             }
 
+            // 几何特征：对称性 + 引导线主方向。
+            if !metrics.grid.isEmpty {
+                analysis.symmetry = GeometryFeatures.symmetry(grid: metrics.grid)
+                analysis.leadingLine = GeometryFeatures.leadingLine(grid: metrics.grid)
+            }
+
             analysis.processingTime = CFAbsoluteTimeGetCurrent() - started
 
             self.finish()
@@ -189,6 +195,8 @@ final class CompositionAnalyzer {
         var faceMean: CGFloat?
         var sharpness: CGFloat = 0
         var rowProfile: [CGFloat] = []
+        /// 16 列 × 24 行亮度粗网格（竖屏坐标），供对称/引导线检测。
+        var grid: [[CGFloat]] = []
     }
 
     /// 一次遍历同时算：均值、方差、高光/暗部裁切、梯度锐度、行亮度剖面、脸部 ROI 亮度。
@@ -215,6 +223,12 @@ final class CompositionAnalyzer {
         var gradient: Double = 0
         var gradientSamples: Double = 0
 
+        // 16 列 × 24 行粗网格（竖屏坐标：col = 竖屏列，row = 竖屏行）
+        let gridCols = 16
+        let gridRows = 24
+        var gridSums = [[Double]](repeating: [Double](repeating: 0, count: gridRows), count: gridCols)
+        var gridCounts = [[Int]](repeating: [Int](repeating: 0, count: gridRows), count: gridCols)
+
         let step = 8
         var y = 0
         while y < height - step {
@@ -226,6 +240,12 @@ final class CompositionAnalyzer {
                 count += 1
                 if value >= 0.92 { highlights += 1 }
                 if value <= 0.06 { shadows += 1 }
+
+                // 传感器 x → 竖屏行，传感器 y → 竖屏列
+                let gridCol = min(gridCols - 1, y * gridCols / height)
+                let gridRow = min(gridRows - 1, x * gridRows / width)
+                gridSums[gridCol][gridRow] += value
+                gridCounts[gridCol][gridRow] += 1
 
                 let dx = abs(Double(pointer[y * bytesPerRow + x + 4]) - Double(pointer[y * bytesPerRow + x])) / 255.0
                 let dy = abs(Double(pointer[(y + 4) * bytesPerRow + x]) - Double(pointer[y * bytesPerRow + x])) / 255.0
@@ -250,6 +270,12 @@ final class CompositionAnalyzer {
         metrics.rowProfile = rowProfile(width: width, height: height,
                                        bytesPerRow: bytesPerRow, pointer: pointer,
                                        bins: 48)
+
+        metrics.grid = (0..<gridCols).map { col in
+            (0..<gridRows).map { row in
+                CGFloat(gridSums[col][row] / Double(max(gridCounts[col][row], 1)))
+            }
+        }
 
         if let face {
             // 竖屏归一化 → 传感器横屏归一化（Vision .right 旋转的逆变换）
