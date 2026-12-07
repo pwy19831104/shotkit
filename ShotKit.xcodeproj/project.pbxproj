@@ -49,6 +49,7 @@
 		C4CAF56265DA17D2D9831ADA /* GroupFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FFCB483E98923C0811986E /* GroupFraming.swift */; };
 		C684D353BBED6C52726F120D /* ShotKitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B499AC8E1D49F9209E0A20 /* ShotKitApp.swift */; };
 		C97B42FEED297DA8557A87D2 /* CompositionAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4433D3FD8C8E9D23D1736464 /* CompositionAnalyzer.swift */; };
+		D1105B063ECC77D43672E793 /* CameraSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */; };
 		DFBF8B47AA1137EA6AE7A3F9 /* BodyPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */; };
 		E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */; };
 		E5606FE43E352EDA679E05B8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33AA11241BBB2E9ED14DDCDB /* Theme.swift */; };
@@ -59,6 +60,13 @@
 
 /* Begin PBXContainerItemProxy section */
 		01C7A9883807E448400AB453 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7FFD6760D39581E23ADB11BC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BAB7F3B48D617D1555029E14;
+			remoteInfo = ShotKit;
+		};
+		3308FA33F714B82CADF31A73 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 7FFD6760D39581E23ADB11BC /* Project object */;
 			proxyType = 1;
@@ -80,6 +88,7 @@
 		2F4E154B3539B1DD2DF481E0 /* CropVariant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropVariant.swift; sourceTree = "<group>"; };
 		33AA11241BBB2E9ED14DDCDB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLifecycle.swift; sourceTree = "<group>"; };
+		3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSmokeTests.swift; sourceTree = "<group>"; };
 		3F8BDE8C132626D21363CA6F /* CropPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropPlanner.swift; sourceTree = "<group>"; };
 		41E1C232E345F1232F5021C8 /* CameraScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScreen.swift; sourceTree = "<group>"; };
 		439C417124974C3A9EFF847A /* Stabilizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stabilizer.swift; sourceTree = "<group>"; };
@@ -104,6 +113,7 @@
 		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E4239EF9A0341DB36941982 /* VariantStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantStrip.swift; sourceTree = "<group>"; };
 		9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectRatio.swift; sourceTree = "<group>"; };
+		A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShotKitUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B3BB7AA0DD8005B788C2406E /* CameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSession.swift; sourceTree = "<group>"; };
 		BA86B491602F19E2280F59AF /* PhotoProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoProcessor.swift; sourceTree = "<group>"; };
 		C87A684EE095264BA3390887 /* DiagnosticsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsScreen.swift; sourceTree = "<group>"; };
@@ -218,8 +228,17 @@
 			children = (
 				5E626808F1040114F0240107 /* ShotKit */,
 				4CCB1DB6D98F559CF50AD4A9 /* ShotKitTests */,
+				6346AD2FE101E18D9FE10CE6 /* ShotKitUITests */,
 				6B5120462E1733A726CD23B8 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6346AD2FE101E18D9FE10CE6 /* ShotKitUITests */ = {
+			isa = PBXGroup;
+			children = (
+				3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */,
+			);
+			path = ShotKitUITests;
 			sourceTree = "<group>";
 		};
 		6B5120462E1733A726CD23B8 /* Products */ = {
@@ -227,6 +246,7 @@
 			children = (
 				99669109046F2C89A6757445 /* ShotKit.app */,
 				F8A9D8A5D4F26AE7E3C36280 /* ShotKitTests.xctest */,
+				A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -254,6 +274,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		686761453C4C1A4D5F1C3ACE /* ShotKitUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC6B2741FBEABF90E4ED12E3 /* Build configuration list for PBXNativeTarget "ShotKitUITests" */;
+			buildPhases = (
+				0DCD2AC4551C8ED702AE862F /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E9E9EF3927FACE6DA0C49560 /* PBXTargetDependency */,
+			);
+			name = ShotKitUITests;
+			packageProductDependencies = (
+			);
+			productName = ShotKitUITests;
+			productReference = A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		9C5D99A2CA8D03D2AD8CB574 /* ShotKitTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 440CE3001142AC63E2DD6ED0 /* Build configuration list for PBXNativeTarget "ShotKitTests" */;
@@ -298,6 +336,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
+					686761453C4C1A4D5F1C3ACE = {
+						TestTargetID = BAB7F3B48D617D1555029E14;
+					};
 				};
 			};
 			buildConfigurationList = AABD90A635F15B65B02B5A07 /* Build configuration list for PBXProject "ShotKit" */;
@@ -316,11 +357,20 @@
 			targets = (
 				BAB7F3B48D617D1555029E14 /* ShotKit */,
 				9C5D99A2CA8D03D2AD8CB574 /* ShotKitTests */,
+				686761453C4C1A4D5F1C3ACE /* ShotKitUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0DCD2AC4551C8ED702AE862F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1105B063ECC77D43672E793 /* CameraSmokeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E0B6DD61E751EF55269DB677 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -390,6 +440,11 @@
 			isa = PBXTargetDependency;
 			target = BAB7F3B48D617D1555029E14 /* ShotKit */;
 			targetProxy = 01C7A9883807E448400AB453 /* PBXContainerItemProxy */;
+		};
+		E9E9EF3927FACE6DA0C49560 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BAB7F3B48D617D1555029E14 /* ShotKit */;
+			targetProxy = 3308FA33F714B82CADF31A73 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -599,6 +654,40 @@
 			};
 			name = Release;
 		};
+		E28D603423BA87E2684B89F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cloud.shotkit.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShotKit;
+			};
+			name = Debug;
+		};
+		FEBB9236347441A6D4F1EDB6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = cloud.shotkit.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ShotKit;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -625,6 +714,15 @@
 			buildConfigurations = (
 				40C2AC6CDCCC65CDC3A7261D /* Debug */,
 				C63D76357A29CFF196694DE4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EC6B2741FBEABF90E4ED12E3 /* Build configuration list for PBXNativeTarget "ShotKitUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E28D603423BA87E2684B89F5 /* Debug */,
+				FEBB9236347441A6D4F1EDB6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

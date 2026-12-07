@@ -54,6 +54,19 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ShotKit.app/ShotKit"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  ShotKitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ShotKitUITests
+    dependencies:
+      - target: ShotKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cloud.shotkit.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ShotKit
+
 schemes:
   ShotKit:
     build:
@@ -66,3 +79,4 @@ schemes:
       config: Debug
       targets:
         - ShotKitTests
+        - ShotKitUITests

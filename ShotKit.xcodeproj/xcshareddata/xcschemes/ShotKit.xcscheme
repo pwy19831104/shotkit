@@ -64,6 +64,17 @@
                ReferencedContainer = "container:ShotKit.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "686761453C4C1A4D5F1C3ACE"
+               BuildableName = "ShotKitUITests.xctest"
+               BlueprintName = "ShotKitUITests"
+               ReferencedContainer = "container:ShotKit.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
