@@ -1102,3 +1102,59 @@ final class RenderHealthTests: XCTestCase {
         XCTAssertFalse(health.isOpen)
     }
 }
+
+// MARK: - v11 相册批量
+
+final class BatchProcessorTests: XCTestCase {
+    func testProcessesAllItemsInOrder() {
+        let processor = BatchProcessor()
+        var processed: [Int] = []
+        let lock = NSLock()
+        let done = expectation(description: "done")
+
+        processor.onComplete = { done.fulfill() }
+        processor.run(items: [1, 2, 3]) { item, next in
+            lock.lock()
+            processed.append(item)
+            lock.unlock()
+            next()
+        }
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(processed, [1, 2, 3])
+    }
+
+    func testProgressCallbacks() {
+        let processor = BatchProcessor()
+        var progress: [(Int, Int)] = []
+        let lock = NSLock()
+        let done = expectation(description: "done")
+
+        processor.onProgress = { completed, total in
+            lock.lock()
+            progress.append((completed, total))
+            lock.unlock()
+        }
+        processor.onComplete = { done.fulfill() }
+        processor.run(items: [1, 2]) { _, next in next() }
+        wait(for: [done], timeout: 5)
+
+        XCTAssertEqual(progress.count, 2)
+        XCTAssertEqual(progress.last?.0, 2)
+        XCTAssertEqual(progress.last?.1, 2)
+    }
+
+    func testCancelStopsBatch() {
+        let processor = BatchProcessor()
+        var processed = 0
+        let done = expectation(description: "done")
+
+        processor.onComplete = { done.fulfill() }
+        processor.run(items: [1, 2, 3, 4]) { item, next in
+            processed += 1
+            if item == 2 { processor.cancel() }
+            next()
+        }
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(processed, 2)
+    }
+}

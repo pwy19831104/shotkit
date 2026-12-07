@@ -1,0 +1,185 @@
+import Photos
+import SwiftUI
+
+/// 相册批量大师构图：多选照片 → 逐张静态分析 + 安全构图 → 网格前后对比 → 全部保存。
+struct BatchEditorScreen: View {
+    let images: [UIImage]
+    let onClose: () -> Void
+
+    private struct Result: Identifiable {
+        let id = UUID()
+        let original: UIImage
+        let rendered: UIImage?
+        let score: Int?
+    }
+
+    @State private var results: [Result] = []
+    @State private var done = 0
+    @State private var finished = false
+    @State private var savedCount = 0
+    @State private var showOriginalID: UUID?
+
+    private var processor = BatchProcessor()
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            VStack(spacing: 12) {
+                header
+
+                if results.isEmpty && !finished {
+                    VStack(spacing: 14) {
+                        ProgressView(value: Double(done), total: Double(images.count))
+                            .tint(Color.accentGold)
+                            .padding(.horizontal, 40)
+                        Text("大师正在处理 \(done)/\(images.count) 张…")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .frame(maxHeight: .infinity)
+                } else {
+                    resultGrid
+                }
+
+                bottomBar
+            }
+            .padding(.vertical, 14)
+        }
+        .task {
+            startBatch()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text("批量大师构图")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+            Spacer(minLength: 0)
+            if finished {
+                Text("\(results.count) 张")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var resultGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)],
+                      spacing: 10) {
+                ForEach(results) { result in
+                    if let rendered = result.rendered {
+                        BeforeAfterPreview(rendered: rendered,
+                                           original: result.original,
+                                           showOriginal: Binding(
+                                               get: { showOriginalID == result.id },
+                                               set: { showOriginalID = $0 ? result.id : nil }
+                                           ),
+                                           hint: "按住对比")
+                            .frame(height: 210)
+                    } else {
+                        // 分析失败：原图兜底
+                        Image(uiImage: result.original)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 210)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 16) {
+            Button(action: saveAll) {
+                Text(saveTitle)
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(finished ? Color.white : Color.white.opacity(0.3), in: Capsule())
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.plain)
+            .disabled(!finished || savedCount >= results.count)
+
+            Button(action: onClose) {
+                Text("完成")
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(.white.opacity(0.16), in: Capsule())
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private var saveTitle: String {
+        finished ? "全部保存（已存 \(savedCount)）" : "处理中…"
+    }
+
+    // MARK: - Batch
+
+    private func startBatch() {
+        processor.onProgress = { completed, _ in
+            done = completed
+        }
+        processor.onComplete = {
+            finished = true
+        }
+
+        processor.run(items: images) { image, doneCallback in
+            StaticPhotoAnalyzer.analyze(image) { analysis in
+                let mode = MasterDirector.detect(analysis)
+                let context = VariantRendering.Context(analysis: analysis,
+                                                       mode: mode,
+                                                       aspect: mode.aspect,
+                                                       look: mode.look,
+                                                       analysisAspect: analysis.imageAspect,
+                                                       visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+                let plan = VariantRendering.plan(for: context, variant: .safety)
+                let score = CompositionRules.evaluate(analysis: analysis,
+                                                      plan: plan,
+                                                      mode: mode,
+                                                      visible: context.visible).score
+
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let rendered = VariantRendering.render(image: image,
+                                                           context: context,
+                                                           variant: .safety)
+                    DispatchQueue.main.async {
+                        results.append(Result(original: image, rendered: rendered, score: score))
+                        doneCallback()
+                    }
+                }
+            }
+        }
+    }
+
+    private func saveAll() {
+        let targets = results.compactMap(\.rendered)
+        guard !targets.isEmpty else { return }
+
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges {
+                for image in targets {
+                    PHAssetChangeRequest.creationRequestForAsset(from: image)
+                }
+            } completionHandler: { success, _ in
+                DispatchQueue.main.async {
+                    if success {
+                        savedCount = targets.count
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                }
+            }
+        }
+    }
+}

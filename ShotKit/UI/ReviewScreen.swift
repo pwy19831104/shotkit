@@ -11,6 +11,7 @@ struct ReviewScreen: View {
     @State private var variantRenders: [CropVariant: UIImage] = [:]
     @State private var selected: CropVariant = .safety
     @State private var savedVariants: Set<String> = []
+    @State private var showOriginal = false
 
     private var context: VariantRendering.Context {
         let context = photo.context
@@ -27,26 +28,20 @@ struct ReviewScreen: View {
             Color.black.ignoresSafeArea()
 
             VStack(spacing: 14) {
-                // 主预览
+                // 主预览：按住对比原图
                 Group {
                     if selected == .safety {
-                        Image(uiImage: photo.image)
-                            .resizable()
-                            .scaledToFit()
+                        BeforeAfterPreview(rendered: photo.image,
+                                           original: photo.original,
+                                           showOriginal: $showOriginal)
                     } else if let render = variantRenders[selected] {
-                        Image(uiImage: render)
-                            .resizable()
-                            .scaledToFit()
+                        BeforeAfterPreview(rendered: render,
+                                           original: photo.original,
+                                           showOriginal: $showOriginal)
                     } else {
                         ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
-                )
                 .padding(.horizontal, 12)
 
                 VariantStrip(selected: selected,

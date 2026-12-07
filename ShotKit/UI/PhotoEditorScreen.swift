@@ -14,6 +14,7 @@ struct PhotoEditorScreen: View {
     @State private var savedVariants: Set<String> = []
     @State private var score: Int?
     @State private var hint: String?
+    @State private var showOriginal = false
 
     var body: some View {
         ZStack {
@@ -28,17 +29,17 @@ struct PhotoEditorScreen: View {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFit()
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                         } else if let render = renders[selected] {
-                            Image(uiImage: render)
-                                .resizable()
-                                .scaledToFit()
+                            BeforeAfterPreview(rendered: render,
+                                               original: image,
+                                               showOriginal: $showOriginal)
                         } else {
                             ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                     .padding(.horizontal, 12)
 
                     VariantStrip(selected: selected,
@@ -174,39 +175,46 @@ struct PhotoEditorScreen: View {
     }
 }
 
-/// 相册入口：选图 → 编辑。
+/// 相册入口：选图 → 单张编辑 / 多张批量。
 struct PhotoLibraryFlow: View {
     let onClose: () -> Void
 
     @State private var pickerPresented = true
     @State private var pickedImage: UIImage?
+    @State private var pickedImages: [UIImage] = []
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let image = pickedImage {
                 PhotoEditorScreen(image: image, onClose: onClose)
+            } else if !pickedImages.isEmpty {
+                BatchEditorScreen(images: pickedImages, onClose: onClose)
             } else {
                 Color.clear
             }
         }
         .sheet(isPresented: $pickerPresented, onDismiss: {
-            if pickedImage == nil { onClose() }
+            if pickedImage == nil && pickedImages.isEmpty { onClose() }
         }) {
-            PhotoPicker { image in
-                pickedImage = image
+            PhotoPicker { images in
+                if images.count == 1 {
+                    pickedImage = images[0]
+                } else {
+                    pickedImages = images
+                }
             }
         }
     }
 }
 
 struct PhotoPicker: UIViewControllerRepresentable {
-    var onPick: (UIImage) -> Void
+    var onPick: ([UIImage]) -> Void
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
-        configuration.selectionLimit = 1
+        configuration.selectionLimit = 0 // 多选（0 = 不限）
         let picker = PHPickerViewController(configuration: configuration)
         picker.delegate = context.coordinator
         return picker
@@ -219,21 +227,35 @@ struct PhotoPicker: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        let onPick: (UIImage) -> Void
+        let onPick: ([UIImage]) -> Void
 
-        init(onPick: @escaping (UIImage) -> Void) {
+        init(onPick: @escaping ([UIImage]) -> Void) {
             self.onPick = onPick
         }
 
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
             picker.dismiss(animated: true)
-            guard let result = results.first,
-                  result.itemProvider.canLoadObject(ofClass: UIImage.self) else { return }
-            result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
-                DispatchQueue.main.async {
-                    if let image = object as? UIImage {
-                        self.onPick(image)
-                    }
+            guard !results.isEmpty else { return }
+
+            let group = DispatchGroup()
+            var images: [UIImage?] = Array(repeating: nil, count: results.count)
+            let lock = NSLock()
+
+            for (index, result) in results.enumerated()
+            where result.itemProvider.canLoadObject(ofClass: UIImage.self) {
+                group.enter()
+                result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
+                    defer { group.leave() }
+                    lock.lock()
+                    images[index] = object as? UIImage
+                    lock.unlock()
+                }
+            }
+
+            group.notify(queue: .main) {
+                let loaded = images.compactMap { $0 }
+                if !loaded.isEmpty {
+                    self.onPick(loaded)
                 }
             }
         }
