@@ -59,6 +59,7 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var photoMaxDimension = "—"
     @Published private(set) var hasFlash = false
     @Published private(set) var hasTorch = false
+    @Published private(set) var isExposureLocked = false
     @Published private(set) var currentZoom: CGFloat = 1
     @Published private(set) var minZoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 5
@@ -453,6 +454,45 @@ final class CameraSession: NSObject, ObservableObject {
                     device.exposureMode = .continuousAutoExposure
                 }
                 device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    /// AE/AF 锁定：先对焦/测光到指定点，短暂延迟后锁定（对齐系统相机行为）。
+    func lockFocusAndExposure(at viewPoint: CGPoint, in geometry: PreviewGeometry) {
+        focus(at: viewPoint, in: geometry)
+        sessionQueue.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, let device = self.device else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusModeSupported(.locked) {
+                    device.focusMode = .locked
+                }
+                if device.isExposureModeSupported(.locked) {
+                    device.exposureMode = .locked
+                }
+                device.unlockForConfiguration()
+                DispatchQueue.main.async { self.isExposureLocked = true }
+            } catch { }
+        }
+    }
+
+    /// 解锁：恢复连续对焦/测光。
+    func unlockFocusAndExposure() {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.device else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                    device.focusMode = .continuousAutoFocus
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
+                DispatchQueue.main.async { self.isExposureLocked = false }
             } catch { }
         }
     }

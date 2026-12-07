@@ -7,6 +7,7 @@ struct CameraScreen: View {
 
     @State private var focusReticle: CGPoint?
     @State private var showReticle = false
+    @State private var lastTapPoint: CGPoint?
     @State private var flash = false
     @State private var pinchBaseZoom: CGFloat?
     @State private var recentPhoto: CapturedPhoto?
@@ -87,12 +88,26 @@ struct CameraScreen: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture(coordinateSpace: .local) { point in
-                        camera.focus(at: point, in: geometry)
-                        focusReticle = point
-                        withAnimation(.easeOut(duration: 0.16)) { showReticle = true }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-                            withAnimation(.easeOut(duration: 0.2)) { showReticle = false }
+                        if camera.isExposureLocked {
+                            // 锁定中点按解锁
+                            camera.unlockFocusAndExposure()
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        } else {
+                            lastTapPoint = point
+                            camera.focus(at: point, in: geometry)
+                            focusReticle = point
+                            withAnimation(.easeOut(duration: 0.16)) { showReticle = true }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                                withAnimation(.easeOut(duration: 0.2)) { showReticle = false }
+                            }
                         }
+                    }
+                    .onLongPressGesture(minimumDuration: 0.5) {
+                        // 长按：在最近对焦点（或画面中心）锁定 AE/AF
+                        let point = lastTapPoint ?? CGPoint(x: proxy.size.width / 2,
+                                                             y: proxy.size.height / 2)
+                        camera.lockFocusAndExposure(at: point, in: geometry)
+                        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
                     }
                     .simultaneousGesture(
                         MagnifyGesture()
@@ -110,6 +125,24 @@ struct CameraScreen: View {
                         .position(point)
                         .transition(.scale(scale: 1.2).combined(with: .opacity))
                         .allowsHitTesting(false)
+                }
+
+                // AE/AF 锁定徽标
+                if camera.isExposureLocked {
+                    HStack(spacing: 5) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("AE/AF 锁定 · 点按解锁")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.accentGold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 96)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
             }
             .onAppear {
@@ -497,6 +530,11 @@ struct CameraScreen: View {
     }
 
     private func shoot() {
+        guard !camera.isCapturing else {
+            // 快门忙碌：轻触觉反馈，不静默吞掉
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
+        }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         let plan = director.autoFraming && director.isAnalysisFresh ? director.cropPlan : nil
         camera.capture(plan: plan,
