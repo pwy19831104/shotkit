@@ -46,10 +46,17 @@ enum PhotoProcessor {
                        analysisAspect: CGFloat,
                        aspect: AspectRatio,
                        look: LookPreset,
-                       fusion: FusionInputs? = nil) -> UIImage? {
+                       fusion: FusionInputs? = nil,
+                       mirrored: Bool = false) -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
         let extent = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
         var ciImage = CIImage(cgImage: cgImage)
+
+        // 前置自拍镜像：水平翻转，与预览/分析坐标系一致。
+        if mirrored {
+            ciImage = ciImage.transformed(by: CGAffineTransform(scaleX: -1, y: 1)
+                .translatedBy(x: extent.width, y: 0))
+        }
 
         // 1. 多帧曝光融合（全分辨率，再裁切）。
         if let fusion,

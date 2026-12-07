@@ -1312,3 +1312,29 @@ final class CompositionLibraryTests: XCTestCase {
         XCTAssertEqual(reloaded.records().count, 1)
     }
 }
+
+// MARK: - v14 前后摄像头 + 闪光灯
+
+final class CameraPolicyTests: XCTestCase {
+    func testFrontIsMirrored() {
+        XCTAssertTrue(CameraPolicy.isMirrored(for: .front))
+        XCTAssertFalse(CameraPolicy.isMirrored(for: .back))
+        XCTAssertEqual(CameraPolicy.orientation(for: .front), .rightMirrored)
+        XCTAssertEqual(CameraPolicy.orientation(for: .back), .right)
+    }
+
+    func testFlashCycle() {
+        XCTAssertEqual(CameraPolicy.flashNext(.auto, hasFlash: true, hasTorch: false), .on)
+        XCTAssertEqual(CameraPolicy.flashNext(.on, hasFlash: true, hasTorch: false), .off)
+        XCTAssertEqual(CameraPolicy.flashNext(.off, hasFlash: true, hasTorch: false), .auto)
+    }
+
+    func testFlashUnsupportedIsAlwaysOff() {
+        XCTAssertEqual(CameraPolicy.flashNext(.auto, hasFlash: false, hasTorch: false), .off)
+        XCTAssertEqual(CameraPolicy.flashNext(.on, hasFlash: false, hasTorch: false), .off)
+    }
+
+    func testTorchCountsAsSupport() {
+        XCTAssertEqual(CameraPolicy.flashNext(.off, hasFlash: false, hasTorch: true), .auto)
+    }
+}

@@ -12,6 +12,7 @@ struct CameraScreen: View {
     @State private var recentPhoto: CapturedPhoto?
     @State private var showLibrary = false
     @State private var showCompositions = false
+    @State private var showDiagnostics = false
 
     var body: some View {
         ZStack {
@@ -57,6 +58,11 @@ struct CameraScreen: View {
         }
         .fullScreenCover(isPresented: $showCompositions) {
             LibraryScreen { showCompositions = false }
+        }
+        .sheet(isPresented: $showDiagnostics) {
+            DiagnosticsScreen(camera: camera, director: director) {
+                showDiagnostics = false
+            }
         }
     }
 
@@ -144,6 +150,16 @@ struct CameraScreen: View {
                 }
                 Spacer(minLength: 0)
                 scoreBadge
+                Button {
+                    showDiagnostics = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(7)
+                        .background(.black.opacity(0.36), in: Circle())
+                }
+                .buttonStyle(.plain)
             }
 
             HStack(spacing: 6) {
@@ -218,6 +234,16 @@ struct CameraScreen: View {
         .minimumScaleFactor(0.8)
     }
 
+    /// 闪光灯三态图标。
+    private var flashSymbol: String {
+        switch camera.flashMode {
+        case .auto: return "bolt.badge.a"
+        case .on: return "bolt.fill"
+        case .off: return "bolt.slash"
+        @unknown default: return "bolt.slash"
+        }
+    }
+
     private var shotBadge: some View {
         HStack(spacing: 6) {
             Image(systemName: director.shotSize.symbol)
@@ -274,6 +300,30 @@ struct CameraScreen: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(.black.opacity(0.36), in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                camera.cycleFlashMode()
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                Image(systemName: flashSymbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(camera.flashMode == .off ? Color.white.opacity(0.6) : Color.accentGold)
+                    .padding(9)
+                    .background(.black.opacity(0.36), in: Circle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                camera.switchCamera()
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(9)
+                    .background(.black.opacity(0.36), in: Circle())
             }
             .buttonStyle(.plain)
         }

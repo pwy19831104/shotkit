@@ -17,11 +17,20 @@ struct CameraPreview: UIViewRepresentable {
         if uiView.previewLayer.session !== camera.session {
             uiView.previewLayer.session = camera.session
         }
+        uiView.mirrorFront = camera.position == .front
     }
 }
 
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+
+    /// 前置镜头预览镜像（与自拍习惯一致）。
+    var mirrorFront = false {
+        didSet {
+            guard mirrorFront != oldValue else { return }
+            setNeedsLayout()
+        }
+    }
 
     var previewLayer: AVCaptureVideoPreviewLayer {
         layer as! AVCaptureVideoPreviewLayer
@@ -35,7 +44,7 @@ final class PreviewView: UIView {
         }
         if connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = false
+            connection.isVideoMirrored = mirrorFront
         }
     }
 }

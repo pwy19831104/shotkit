@@ -50,6 +50,15 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var hasCamera = false
     @Published private(set) var isRunning = false
     @Published private(set) var lifecycleState: CameraLifecycle.State = .idle
+    @Published private(set) var position: AVCaptureDevice.Position = .back
+    @Published private(set) var flashMode: AVCaptureDevice.FlashMode = .auto
+
+    // 诊断信息（真机自检页用）
+    @Published private(set) var deviceType = "—"
+    @Published private(set) var switchOverZooms: [CGFloat] = []
+    @Published private(set) var photoMaxDimension = "—"
+    @Published private(set) var hasFlash = false
+    @Published private(set) var hasTorch = false
     @Published private(set) var currentZoom: CGFloat = 1
     @Published private(set) var minZoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 5
@@ -93,6 +102,8 @@ final class CameraSession: NSObject, ObservableObject {
         var visible: CGRect
         /// 熔断降级：跳过裁切/调色，直接存原图。
         var skipRendering: Bool = false
+        /// 前置自拍镜像。
+        var mirrored: Bool = false
 
         var caption: String {
             if skipRendering { return "原图" }
@@ -270,13 +281,92 @@ final class CameraSession: NSObject, ObservableObject {
             self.hasCamera = true
             self.minZoom = minFactor
             self.maxZoom = maxFactor
+            self.deviceType = device.deviceType.rawValue
+            self.switchOverZooms = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat($0.doubleValue) }
+            self.photoMaxDimension = Self.maxPhotoDimension(device, output: self.photoOutput)
+            self.hasFlash = device.hasFlash
+            self.hasTorch = device.hasTorch
             self.hud = CameraHUD(shutter: "—", iso: "—",
                                  aperture: String(format: "f/%.1f", aperture),
                                  ev: String(format: "%+.1f", exposureOffset))
         }
     }
 
-    private static func preferredDevice() -> AVCaptureDevice? {
+    /// 渲染熔断状态（自检页用）。
+    var isRenderBroken: Bool { renderHealth.isOpen }
+
+    /// 切换前后摄像头。切换后变焦范围/诊断信息随新设备更新，pending 控件重放。
+    func switchCamera() {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let newPosition: AVCaptureDevice.Position = self.position == .back ? .front : .back
+            guard let newDevice = Self.preferredDevice(position: newPosition) else { return }
+
+            do {
+                let newInput = try AVCaptureDeviceInput(device: newDevice)
+                self.session.beginConfiguration()
+                for existing in self.session.inputs {
+                    self.session.removeInput(existing)
+                }
+                guard self.session.canAddInput(newInput) else {
+                    self.session.commitConfiguration()
+                    return
+                }
+                self.session.addInput(newInput)
+                self.session.commitConfiguration()
+
+                self.device = newDevice
+                self.zoomObservation?.invalidate()
+                let observation = newDevice.observe(\.videoZoomFactor, options: [.new]) { [weak self] _, change in
+                    guard let value = change.newValue else { return }
+                    DispatchQueue.main.async { self?.currentZoom = value }
+                }
+                self.zoomObservation = observation
+
+                let minFactor = newDevice.minAvailableVideoZoomFactor
+                let maxFactor = min(newDevice.maxAvailableVideoZoomFactor, 10)
+                let aperture = newDevice.lensAperture
+
+                try newDevice.lockForConfiguration()
+                if newDevice.isExposurePointOfInterestSupported {
+                    newDevice.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
+                    newDevice.exposureMode = .continuousAutoExposure
+                }
+                newDevice.unlockForConfiguration()
+
+                DispatchQueue.main.async {
+                    self.position = newPosition
+                    self.minZoom = minFactor
+                    self.maxZoom = maxFactor
+                    self.currentZoom = 1
+                    self.deviceType = newDevice.deviceType.rawValue
+                    self.switchOverZooms = newDevice.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat($0.doubleValue) }
+                    self.photoMaxDimension = Self.maxPhotoDimension(newDevice, output: self.photoOutput)
+                    self.hasFlash = newDevice.hasFlash
+                    self.hasTorch = newDevice.hasTorch
+                    self.hud = CameraHUD(shutter: "—", iso: "—",
+                                         aperture: String(format: "f/%.1f", aperture),
+                                         ev: String(format: "%+.1f", newDevice.exposureTargetOffset))
+                    self.applyPendingControls()
+                }
+            } catch { }
+        }
+    }
+
+    /// 闪光灯三态循环（auto → on → off）。
+    func cycleFlashMode() {
+        flashMode = CameraPolicy.flashNext(flashMode, hasFlash: hasFlash, hasTorch: hasTorch)
+    }
+
+    private static func maxPhotoDimension(_ device: AVCaptureDevice, output: AVCapturePhotoOutput) -> String {
+        let largest = device.activeFormat.supportedMaxPhotoDimensions.max(by: {
+            Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height)
+        })
+        guard let largest else { return "—" }
+        return "\(Int(largest.width))×\(Int(largest.height))"
+    }
+
+    private static func preferredDevice(position: AVCaptureDevice.Position = .back) -> AVCaptureDevice? {
         let types: [AVCaptureDevice.DeviceType] = [
             .builtInTripleCamera,
             .builtInDualWideCamera,
@@ -284,7 +374,7 @@ final class CameraSession: NSObject, ObservableObject {
             .builtInWideAngleCamera
         ]
         for type in types {
-            if let device = AVCaptureDevice.default(type, for: .video, position: .back) {
+            if let device = AVCaptureDevice.default(type, for: .video, position: position) {
                 return device
             }
         }
@@ -408,7 +498,8 @@ final class CameraSession: NSObject, ObservableObject {
                                      analysis: analysis,
                                      mode: mode,
                                      visible: visible,
-                                     skipRendering: renderHealth.isOpen)
+                                     skipRendering: renderHealth.isOpen,
+                                     mirrored: CameraPolicy.isMirrored(for: position))
 
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -430,6 +521,7 @@ final class CameraSession: NSObject, ObservableObject {
             } else {
                 let settings = AVCapturePhotoSettings()
                 settings.photoQualityPrioritization = .quality
+                settings.flashMode = self.hasFlash || self.hasTorch ? self.flashMode : .off
                 self.photoOutput.capturePhoto(with: settings, delegate: self)
             }
         }
@@ -475,7 +567,8 @@ final class CameraSession: NSObject, ObservableObject {
                 analysisAspect: request?.analysisAspect ?? 0.5625,
                 aspect: request?.aspect ?? .fourFive,
                 look: request?.look ?? .natural,
-                fusion: fusion
+                fusion: fusion,
+                mirrored: request?.mirrored == true
             )
 
             if let rendered {
@@ -534,7 +627,7 @@ extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
         let upright = CGSize(width: CVPixelBufferGetHeight(buffer),
                              height: CVPixelBufferGetWidth(buffer))
 
-        analyzer.submit(buffer, orientation: .right) { [weak self] analysis in
+        analyzer.submit(buffer, orientation: CameraPolicy.orientation(for: position)) { [weak self] analysis in
             guard let self else { return }
             if self.analysisSize != upright {
                 self.analysisSize = upright
