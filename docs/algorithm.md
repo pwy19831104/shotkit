@@ -60,6 +60,7 @@
 | E28 | LUT 解析管线 | 风格商店无 .cube 加载能力 | ✅ v36 |
 | E29 | App Intents 骨架 | 无锁屏/快捷指令入口 | ✅ v36 |
 | E30 | 视频大师决策层 | 视频模式无曝光缓动/切镜时机/节奏建议 | ✅ v37 |
+| E31 | 接线层：机型/锁/商店/付费墙 | 算法层完成但未接入相机与 UI | ✅ v38 |
 | E13 | 检测+跟踪混合 | 全量检测每帧跑；无帧间跟踪短帧框 | ✅ v33 |
 | E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 | E16 | 成片分享 | 拍完只能存相册，无分享闭环 | ✅ v27 |
@@ -161,12 +162,21 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v38）
+## 下一批（v39）
 
-1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时）+ README 验收清单（已含预期值）上真机验证 A1-E30。
+1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时 + 机型档位/策略表）+ README 验收清单（已含预期值）上真机验证 A1-E31。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E31 接线层：机型/锁/商店/付费墙 ✅
+
+- **机型档接入 CameraSession**（P0-②）：`deviceProfile` 由 uname 机型字符串分类（模拟器读 SIMULATOR_MODEL_IDENTIFIER）；变焦切换点为空的单摄/模拟器用档位表兜底；诊断页展示档位 + 变焦档策略 + 策略表（HDR 默认/采样率/连拍容量）。
+- **曝光锁接入**（P0-④）：CameraSession 持有 `lockPolicy`，锁定/解锁时同步 `lockExposure()/unlockExposure()`；RootView.wire 在 ingest 前查 `autoAdjustmentAllowed`——锁定时自动构图不调整曝光。
+- **风格商店 UI**（P2）：`StyleStoreScreen` 列出内置风格（免费/锁定态），`PaywallView` 双档对照 + 模拟购买（@AppStorage 状态，StoreKit 接入点已留注释）；诊断页新增入口。
+- 三轮修复：插值内嵌引号改 description 单值；lockPolicy let→var；deviceProfile 初始化移到 super.init 前。
+- 当前：201 测试全绿。
+
 
 ## E30 视频大师决策层 ✅
 

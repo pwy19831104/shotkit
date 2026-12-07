@@ -15,9 +15,17 @@ struct DiagnosticsScreen: View {
             List {
                 Section("设备") {
                     row("机型", "\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)")
+                    row("机型档位", camera.deviceProfile.deviceClass.description)
+                    row("变焦档策略", camera.deviceProfile.zoomStops.map { String(format: "%.1fx", $0) }.joined(separator: " / "))
+                    row("策略表", "HDR \(camera.deviceProfile.bracketDefault ? "默认开" : "默认关") · 采样 \(String(format: "%.2fs", camera.deviceProfile.analysisInterval)) · 连拍 \(camera.deviceProfile.burstCapacity) 张")
                     row("热状态", thermalText)
                     row("Vision 平均耗时", String(format: "%.0f ms", director.averageProcessing * 1000))
                     row("分析策略", policyText)
+                }
+                Section("风格商店") {
+                    NavigationLink("风格与订阅") {
+                        StyleStoreScreen()
+                    }
                 }
                 Section("相机") {
                     row("镜头", camera.position == .back ? "后置" : "前置")

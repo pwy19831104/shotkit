@@ -41,6 +41,8 @@ struct RootView: View {
     private func wire() {
         camera.onAnalysis = { [weak director, weak camera] analysis in
             guard let director, let camera else { return }
+            // 手动曝光锁定：锁定时自动构图不得调整曝光（P0-④）。
+            guard camera.lockPolicy.autoAdjustmentAllowed else { return }
             director.ingest(analysis, zoom: camera.currentZoom, maxZoom: camera.maxZoom)
         }
         director.onZoomRequest = { [weak camera] zoom in

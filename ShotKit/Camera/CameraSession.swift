@@ -60,6 +60,10 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var hasFlash = false
     @Published private(set) var hasTorch = false
     @Published private(set) var isExposureLocked = false
+    /// 机型档位策略（P0-②接线）：由机型字符串分类，诊断页展示、变焦档兜底。
+    @Published private(set) var deviceProfile: DeviceProfile
+    /// 手动曝光锁策略（P0-④接线）：锁一旦激活自动调整一律拒绝。
+    var lockPolicy = ExposureLockPolicy()
     /// 最近一次拍摄的处理耗时（快门到保存完成）。
     @Published private(set) var lastProcessingTime: TimeInterval?
     @Published private(set) var currentZoom: CGFloat = 1
@@ -120,6 +124,7 @@ final class CameraSession: NSObject, ObservableObject {
     }
 
     override init() {
+        deviceProfile = DeviceProfile.profile(for: Self.modelIdentifier())
         super.init()
         permission = AVCaptureDevice.authorizationStatus(for: .video)
 
@@ -296,6 +301,10 @@ final class CameraSession: NSObject, ObservableObject {
             self.maxZoom = maxFactor
             self.deviceType = device.deviceType.rawValue
             self.switchOverZooms = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat($0.doubleValue) }
+            // 单摄/模拟器无切换点：用机型档策略表兜底。
+            if self.switchOverZooms.isEmpty {
+                self.switchOverZooms = self.deviceProfile.zoomStops
+            }
             self.photoMaxDimension = Self.maxPhotoDimension(device, output: self.photoOutput)
             self.hasFlash = device.hasFlash
             self.hasTorch = device.hasTorch
@@ -354,6 +363,9 @@ final class CameraSession: NSObject, ObservableObject {
                     self.currentZoom = 1
                     self.deviceType = newDevice.deviceType.rawValue
                     self.switchOverZooms = newDevice.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat($0.doubleValue) }
+                    if self.switchOverZooms.isEmpty {
+                        self.switchOverZooms = self.deviceProfile.zoomStops
+                    }
                     self.photoMaxDimension = Self.maxPhotoDimension(newDevice, output: self.photoOutput)
                     self.hasFlash = newDevice.hasFlash
                     self.hasTorch = newDevice.hasTorch
@@ -484,7 +496,10 @@ final class CameraSession: NSObject, ObservableObject {
                     device.exposureMode = .locked
                 }
                 device.unlockForConfiguration()
-                DispatchQueue.main.async { self.isExposureLocked = true }
+                DispatchQueue.main.async {
+                    self.isExposureLocked = true
+                    self.lockPolicy.lockExposure()
+                }
             } catch { }
         }
     }
@@ -504,9 +519,28 @@ final class CameraSession: NSObject, ObservableObject {
                     device.exposureMode = .continuousAutoExposure
                 }
                 device.unlockForConfiguration()
-                DispatchQueue.main.async { self.isExposureLocked = false }
+                DispatchQueue.main.async {
+                    self.isExposureLocked = false
+                    self.lockPolicy.unlockExposure()
+                }
             } catch { }
         }
+    }
+
+    /// 机型标识符：模拟器读环境变量，真机读 uname。
+    static func modelIdentifier() -> String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"],
+           !simulated.isEmpty {
+            return simulated
+        }
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let mirror = Mirror(reflecting: systemInfo.machine)
+        let identifier = mirror.children.reduce(into: "") { result, element in
+            guard let value = element.value as? Int8, value != 0 else { return }
+            result.append(Character(UnicodeScalar(UInt8(value))))
+        }
+        return identifier
     }
 
     private func startHUD() {
