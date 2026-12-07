@@ -19,6 +19,7 @@ struct PhotoEditorScreen: View {
     @State private var storedAnalysis: FrameAnalysis?
     @State private var storedMode: SceneMode = .auto
     @State private var renderGeneration = 0
+    @State private var saveError: String?
 
     var body: some View {
         ZStack {
@@ -125,6 +126,15 @@ struct PhotoEditorScreen: View {
         .task {
             analyze()
         }
+        .alert("保存失败", isPresented: saveErrorBinding) {
+            Button("好", role: .cancel) { saveError = nil }
+        } message: {
+            Text(saveError ?? "请检查相册权限后重试")
+        }
+    }
+
+    private var saveErrorBinding: Binding<Bool> {
+        Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
     }
 
     private var lookBar: some View {
@@ -313,6 +323,8 @@ struct PhotoEditorScreen: View {
                                                           look: look)
                         }
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    } else {
+                        saveError = "请检查相册权限后重试"
                     }
                 }
             }

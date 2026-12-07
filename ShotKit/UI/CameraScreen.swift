@@ -297,26 +297,34 @@ struct CameraScreen: View {
 
     private var hintBar: some View {
         HStack {
-            if let hint = director.hints.first {
-                HStack(spacing: 6) {
-                    Image(systemName: hintIcon(hint)).font(.system(size: 11, weight: .semibold))
-                    Text(hint).font(.system(size: 13, weight: .medium))
+            VStack(alignment: .leading, spacing: 3) {
+                if let hint = director.hints.first {
+                    HStack(spacing: 6) {
+                        Image(systemName: hintIcon(hint)).font(.system(size: 11, weight: .semibold))
+                        Text(hint).font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundStyle(.white)
+                } else if director.moment.isPeak {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bolt.fill").font(.system(size: 11, weight: .semibold))
+                        Text("最佳瞬间，现在！").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.accentGold)
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.5), in: Capsule())
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if director.moment.isPeak {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill").font(.system(size: 11, weight: .semibold))
-                    Text("最佳瞬间，现在！").font(.system(size: 13, weight: .semibold))
+
+                // 构图教学：为什么这样裁（拍后点评同源）
+                if !director.liveCoachText.isEmpty {
+                    Text(director.liveCoachText)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
                 }
-                .foregroundStyle(Color.accentGold)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.black.opacity(0.5), in: Capsule())
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.5), in: Capsule())
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+
             Spacer(minLength: 0)
 
             Button {

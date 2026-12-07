@@ -12,6 +12,7 @@ struct ReviewScreen: View {
     @State private var selected: CropVariant = .safety
     @State private var savedVariants: Set<String> = []
     @State private var showOriginal = false
+    @State private var saveError: String?
 
     private var context: VariantRendering.Context {
         let context = photo.context
@@ -114,6 +115,15 @@ struct ReviewScreen: View {
         .task {
             renderVariants()
         }
+        .alert("保存失败", isPresented: saveErrorBinding) {
+            Button("好", role: .cancel) { saveError = nil }
+        } message: {
+            Text(saveError ?? "请检查相册权限后重试")
+        }
+    }
+
+    private var saveErrorBinding: Binding<Bool> {
+        Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
     }
 
     private var saveTitle: String {
@@ -207,6 +217,8 @@ struct ReviewScreen: View {
                                                       aspect: photo.context.aspect,
                                                       look: photo.context.look)
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    } else {
+                        saveError = "请检查相册权限后重试"
                     }
                 }
             }

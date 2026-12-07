@@ -69,6 +69,12 @@ final class MasterDirector: ObservableObject {
         FrameFreshness.isFresh(capturedAt: analysis?.capturedAt)
     }
 
+    /// 取景时的构图教学一行（「为什么这样构图」，与拍后点评同一套逻辑）。
+    var liveCoachText: String {
+        guard let analysis, let plan = cropPlan else { return "" }
+        return CompositionCoach.explain(analysis: analysis, plan: plan, mode: effectiveMode).first ?? ""
+    }
+
     /// 当前帧对应的预览可见区域。
     func currentVisible() -> CGRect {
         guard let analysis else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
