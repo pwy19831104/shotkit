@@ -14,6 +14,7 @@
 		1291DC21A80E1967D5D535A6 /* CompositionCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1447918974CC8744D6603068 /* CompositionCoach.swift */; };
 		18CCB8B06BAA73B0CE25500E /* OverlayCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B0032FA8CBBF5DEB6ABF75D /* OverlayCanvas.swift */; };
 		24AFA54164C9EDD2C0563B2E /* BeforeAfterPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB8BB75AD3BD517497182E4 /* BeforeAfterPreview.swift */; };
+		2823F9F68583F65802377931 /* VideoDirectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5081E1A2808FF49D488203 /* VideoDirectorTests.swift */; };
 		2898091D7AAF1BC1B30EEE00 /* CompositionRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = CACCBA587203E45530589BD2 /* CompositionRules.swift */; };
 		294E92C282A18309FA35FCDD /* ExpressionSignalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2FFB82284B9CA7E2C82756 /* ExpressionSignalTests.swift */; };
 		29EE5598EE7284E12CE9AF05 /* CropVariant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4E154B3539B1DD2DF481E0 /* CropVariant.swift */; };
@@ -58,6 +59,7 @@
 		B1776DD2F333F57F177532A9 /* ReviewScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78BF76CB8F47E75CB0DEBDCE /* ReviewScreen.swift */; };
 		B2C5F26A9613449902CAF316 /* AspectRatio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */; };
 		B31B025B59FFE8834BC3480D /* SceneMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8CEEEE2E576FA37137453A4 /* SceneMode.swift */; };
+		BE11FB950161F0EEE8DBFF1C /* ShotDurationAdvisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A96FE6C60708AC2FA44BE161 /* ShotDurationAdvisor.swift */; };
 		BECFFE19D071C38427632CE5 /* ExpressionSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2465C7445A2578D8C761EF8 /* ExpressionSignal.swift */; };
 		C11190FC704E4A5497867033 /* Util.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0407771705BE1D6BF41F4177 /* Util.swift */; };
 		C1FB337471E2F90EBB762885 /* VariantStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4239EF9A0341DB36941982 /* VariantStrip.swift */; };
@@ -66,6 +68,7 @@
 		C684D353BBED6C52726F120D /* ShotKitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B499AC8E1D49F9209E0A20 /* ShotKitApp.swift */; };
 		C97B42FEED297DA8557A87D2 /* CompositionAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4433D3FD8C8E9D23D1736464 /* CompositionAnalyzer.swift */; };
 		CA25B861B172B5DCE4083CB6 /* ProEntitlementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E247490442011279BA1EBBC /* ProEntitlementsTests.swift */; };
+		CC1A235C28C972781B08E560 /* VideoDirector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A1EA4B6C5AE98BCB4AD245 /* VideoDirector.swift */; };
 		D1105B063ECC77D43672E793 /* CameraSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */; };
 		D69B70D9E30AB43FA0466941 /* ExposureLockPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B68AA4FC69CC0C46316D3E2 /* ExposureLockPolicyTests.swift */; };
 		D91A5B733FDFD12F2F0855B8 /* ExposureLockPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B55E130DF3AB0C8FB01E076 /* ExposureLockPolicy.swift */; };
@@ -74,6 +77,7 @@
 		E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */; };
 		E5606FE43E352EDA679E05B8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33AA11241BBB2E9ED14DDCDB /* Theme.swift */; };
 		ECFC047B8EC55CFD20E61E9E /* CompositionLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */; };
+		EF0F8AED6287151657B556D8 /* ExposureRampPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5989B13EE2C5CB6D9E0CF58 /* ExposureRampPlanner.swift */; };
 		F0D0733983B8BAB614A32DA6 /* CropPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F8BDE8C132626D21363CA6F /* CropPlanner.swift */; };
 		FF4D9EA1054E59FFE93A5518 /* StaticPhotoAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B9C2A46DC34542D7644945 /* StaticPhotoAnalyzer.swift */; };
 /* End PBXBuildFile section */
@@ -115,6 +119,7 @@
 		33AA11241BBB2E9ED14DDCDB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		3B56C66372F8CEE859AB2F4B /* CameraLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLifecycle.swift; sourceTree = "<group>"; };
 		3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSmokeTests.swift; sourceTree = "<group>"; };
+		3F5081E1A2808FF49D488203 /* VideoDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDirectorTests.swift; sourceTree = "<group>"; };
 		3F8BDE8C132626D21363CA6F /* CropPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropPlanner.swift; sourceTree = "<group>"; };
 		41E1C232E345F1232F5021C8 /* CameraScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScreen.swift; sourceTree = "<group>"; };
 		439C417124974C3A9EFF847A /* Stabilizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stabilizer.swift; sourceTree = "<group>"; };
@@ -145,8 +150,11 @@
 		9E4239EF9A0341DB36941982 /* VariantStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantStrip.swift; sourceTree = "<group>"; };
 		9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectRatio.swift; sourceTree = "<group>"; };
 		A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShotKitUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A96FE6C60708AC2FA44BE161 /* ShotDurationAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotDurationAdvisor.swift; sourceTree = "<group>"; };
 		AF14E38E17CCAFAD039CF92A /* DeviceProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProfile.swift; sourceTree = "<group>"; };
 		B3BB7AA0DD8005B788C2406E /* CameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSession.swift; sourceTree = "<group>"; };
+		B5989B13EE2C5CB6D9E0CF58 /* ExposureRampPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureRampPlanner.swift; sourceTree = "<group>"; };
+		B8A1EA4B6C5AE98BCB4AD245 /* VideoDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDirector.swift; sourceTree = "<group>"; };
 		BA86B491602F19E2280F59AF /* PhotoProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoProcessor.swift; sourceTree = "<group>"; };
 		C87A684EE095264BA3390887 /* DiagnosticsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsScreen.swift; sourceTree = "<group>"; };
 		C8CEEEE2E576FA37137453A4 /* SceneMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneMode.swift; sourceTree = "<group>"; };
@@ -210,6 +218,7 @@
 				F05878929A423C62D6E58F80 /* DeviceTier.swift */,
 				6B55E130DF3AB0C8FB01E076 /* ExposureLockPolicy.swift */,
 				D6EBD32C6A7B7889D6346CFE /* ExposureMeter.swift */,
+				B5989B13EE2C5CB6D9E0CF58 /* ExposureRampPlanner.swift */,
 				E2465C7445A2578D8C761EF8 /* ExpressionSignal.swift */,
 				DCE41F66572B12BB8A1D97B9 /* FaceOcclusionTracker.swift */,
 				D33FDF57CC61E49241DC73AB /* FrameAnalysis.swift */,
@@ -222,12 +231,14 @@
 				E31F02865B0D3F2C546B8DF8 /* PreviewGeometry.swift */,
 				74F62AC769D532E61D022BDE /* ProEntitlements.swift */,
 				C8CEEEE2E576FA37137453A4 /* SceneMode.swift */,
+				A96FE6C60708AC2FA44BE161 /* ShotDurationAdvisor.swift */,
 				6464F5B356F6664FF91D4DEE /* ShotSize.swift */,
 				28189CC4DC44D3852945930F /* ShotStats.swift */,
 				439C417124974C3A9EFF847A /* Stabilizer.swift */,
 				30ABA8143332EA9D5A998748 /* TrackingGate.swift */,
 				0407771705BE1D6BF41F4177 /* Util.swift */,
 				64447D862EF81059014E9495 /* VariantRendering.swift */,
+				B8A1EA4B6C5AE98BCB4AD245 /* VideoDirector.swift */,
 				0C084A1C17C8FC0BF7531D72 /* ZoomAdvisor.swift */,
 			);
 			path = Core;
@@ -263,6 +274,7 @@
 				EF2FFB82284B9CA7E2C82756 /* ExpressionSignalTests.swift */,
 				5E247490442011279BA1EBBC /* ProEntitlementsTests.swift */,
 				E525A7304464625508313E74 /* TrackingGateTests.swift */,
+				3F5081E1A2808FF49D488203 /* VideoDirectorTests.swift */,
 			);
 			path = ShotKitTests;
 			sourceTree = "<group>";
@@ -457,6 +469,7 @@
 				294E92C282A18309FA35FCDD /* ExpressionSignalTests.swift in Sources */,
 				CA25B861B172B5DCE4083CB6 /* ProEntitlementsTests.swift in Sources */,
 				C664A1DCFA9390234A4AEEBE /* TrackingGateTests.swift in Sources */,
+				2823F9F68583F65802377931 /* VideoDirectorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -491,6 +504,7 @@
 				978E4E2D4E6D1BE2A8A9140B /* ExposureFusion.swift in Sources */,
 				D91A5B733FDFD12F2F0855B8 /* ExposureLockPolicy.swift in Sources */,
 				8AD59FB22D402A5BAAE53678 /* ExposureMeter.swift in Sources */,
+				EF0F8AED6287151657B556D8 /* ExposureRampPlanner.swift in Sources */,
 				BECFFE19D071C38427632CE5 /* ExpressionSignal.swift in Sources */,
 				4B3105EE642C1E415AB2F540 /* FaceOcclusionTracker.swift in Sources */,
 				33AFEF4AB1416A939FA58835 /* FrameAnalysis.swift in Sources */,
@@ -509,6 +523,7 @@
 				8D37C9ECCAF76BA1B8683114 /* ProEntitlements.swift in Sources */,
 				B1776DD2F333F57F177532A9 /* ReviewScreen.swift in Sources */,
 				B31B025B59FFE8834BC3480D /* SceneMode.swift in Sources */,
+				BE11FB950161F0EEE8DBFF1C /* ShotDurationAdvisor.swift in Sources */,
 				C684D353BBED6C52726F120D /* ShotKitApp.swift in Sources */,
 				5F184CC24D870F58F07BBA99 /* ShotKitIntents.swift in Sources */,
 				66BA5D82F0365EA73835B136 /* ShotSize.swift in Sources */,
@@ -520,6 +535,7 @@
 				C11190FC704E4A5497867033 /* Util.swift in Sources */,
 				10FC776E7B13BBA361449077 /* VariantRendering.swift in Sources */,
 				C1FB337471E2F90EBB762885 /* VariantStrip.swift in Sources */,
+				CC1A235C28C972781B08E560 /* VideoDirector.swift in Sources */,
 				4A7CE6BB652D3E375ADAD1C3 /* ZoomAdvisor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
