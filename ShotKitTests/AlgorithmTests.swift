@@ -355,7 +355,7 @@ final class PreferenceLearnerTests: XCTestCase {
 
         learner.record(.closeUpChosen)
         XCTAssertEqual(learner.padding, 0.35, accuracy: 0.001)
-        XCTAssertEqual(learner.fillAdjustment, 0.85 + 0.30 * 0.35, accuracy: 0.001)
+        XCTAssertEqual(learner.fillAdjustment, 1.15 - 0.30 * 0.35, accuracy: 0.001)
 
         learner.record(.roomChosen)
         XCTAssertEqual(learner.padding, 0.50, accuracy: 0.001)
@@ -1336,5 +1336,124 @@ final class CameraPolicyTests: XCTestCase {
 
     func testTorchCountsAsSupport() {
         XCTAssertEqual(CameraPolicy.flashNext(.off, hasFlash: false, hasTorch: true), .auto)
+    }
+}
+
+// MARK: - v15 导演全链路
+
+final class MasterDirectorTests: XCTestCase {
+    private func makeDirector() -> MasterDirector {
+        let store = UserDefaults(suiteName: "test.director.\(UUID().uuidString)")!
+        let director = MasterDirector(preferenceStore: store)
+        director.updateViewport(aspect: 9.0 / 19.5)
+        return director
+    }
+
+    private func faceAnalysis() -> FrameAnalysis {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.eyeCenter = CGPoint(x: 0.50, y: 0.34)
+        analysis.capturedAt = CFAbsoluteTimeGetCurrent()
+        analysis.brightness = 0.5
+        return analysis
+    }
+
+    func testAutoDetectsPortraitFromFace() {
+        let director = makeDirector()
+        director.mode = .auto
+        director.ingest(faceAnalysis(), zoom: 1, maxZoom: 5)
+        XCTAssertEqual(director.effectiveMode, .portrait)
+    }
+
+    func testIngestProducesCropPlanAndScore() {
+        let director = makeDirector()
+        director.mode = .portrait
+        director.ingest(faceAnalysis(), zoom: 1, maxZoom: 5)
+        XCTAssertNotNil(director.cropPlan)
+        XCTAssertGreaterThan(director.score, 50)
+    }
+
+    func testManualZoomSuppressesAutoZoom() {
+        let director = makeDirector()
+        director.mode = .portrait
+        var zoomRequested = false
+        director.onZoomRequest = { _ in zoomRequested = true }
+        director.noteManualZoom()
+
+        var distant = faceAnalysis()
+        distant.face = CGRect(x: 0.47, y: 0.44, width: 0.06, height: 0.08)
+        director.ingest(distant, zoom: 1, maxZoom: 5)
+        XCTAssertFalse(zoomRequested, "手动变焦后 6 秒内不应自动变焦")
+    }
+
+    func testAutoZoomRequestedWhenCropTooSmall() {
+        let director = makeDirector()
+        director.mode = .portrait
+        let expectation = expectation(description: "auto zoom")
+        director.onZoomRequest = { zoom in
+            XCTAssertGreaterThan(zoom, 1.0)
+            expectation.fulfill()
+        }
+
+        // face 高 0.16：confidence 0.16/0.45 ≈ 0.36 > 0.35（ZoomAdvisor 门槛）
+        // 且 crop 面积 < 55%（触发变焦条件）
+        var distant = faceAnalysis()
+        distant.face = CGRect(x: 0.42, y: 0.40, width: 0.16, height: 0.16)
+        distant.eyeCenter = nil
+        director.ingest(distant, zoom: 1, maxZoom: 5)
+        // ZoomAdvisor 需要同向持续 0.35s：0.5s 后第二次 ingest 触发
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            director.ingest(distant, zoom: 1, maxZoom: 5)
+        }
+        wait(for: [expectation], timeout: 3)
+    }
+
+    func testMomentPeakTriggersCapture() {
+        let director = makeDirector()
+        director.autoCaptureEnabled = true
+        let expectation = expectation(description: "moment capture")
+        director.onMomentCapture = { expectation.fulfill() }
+
+        var peak = faceAnalysis()
+        peak.faceQuality = 0.99
+        peak.sharpness = 0.99
+        director.ingest(peak, zoom: 1, maxZoom: 5)
+        wait(for: [expectation], timeout: 3)
+    }
+
+    func testStaleFrameIsNotFresh() {
+        let director = makeDirector()
+        var stale = faceAnalysis()
+        stale.capturedAt = 0 // 远古帧
+        director.ingest(stale, zoom: 1, maxZoom: 5)
+        XCTAssertFalse(director.isAnalysisFresh)
+    }
+
+    func testFreshFrameIsFresh() {
+        let director = makeDirector()
+        director.ingest(faceAnalysis(), zoom: 1, maxZoom: 5) // capturedAt = 现在
+        XCTAssertTrue(director.isAnalysisFresh)
+    }
+
+    func testPreferenceShiftsPlanSize() {
+        // face 高 0.14：crop 宽度不擦 visible 上限，偏好差异可见
+        var analysis = faceAnalysis()
+        analysis.face = CGRect(x: 0.43, y: 0.35, width: 0.14, height: 0.14)
+        analysis.eyeCenter = CGPoint(x: 0.50, y: 0.40)
+
+        let compactDirector = makeDirector()
+        compactDirector.mode = .portrait
+        compactDirector.record(.closeUp) // 偏好紧凑 → 主体占比更大 → 裁切更小
+        compactDirector.ingest(analysis, zoom: 1, maxZoom: 5)
+        let compactArea = compactDirector.cropPlan!.areaFraction
+
+        let roomDirector = makeDirector()
+        roomDirector.mode = .portrait
+        roomDirector.record(.room) // 偏好留白 → 裁切更大
+        roomDirector.ingest(analysis, zoom: 1, maxZoom: 5)
+        let roomArea = roomDirector.cropPlan!.areaFraction
+
+        XCTAssertLessThan(compactArea, roomArea)
     }
 }

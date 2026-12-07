@@ -39,9 +39,9 @@ final class PreferenceLearner {
         return padding
     }
 
-    /// 映射到主体占比倍率：0.85（紧凑）...1.15（宽松）。
+    /// 映射到主体占比倍率：1.15（紧凑，主体占比更大）...0.85（留白，占比更小）。
     var fillAdjustment: CGFloat {
-        0.85 + 0.30 * padding
+        1.15 - 0.30 * padding
     }
 
     var styleName: String {

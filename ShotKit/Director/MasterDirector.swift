@@ -27,7 +27,11 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var exposureBias: Float = 0
 
     /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
-    let preference = PreferenceLearner()
+    let preference: PreferenceLearner
+
+    init(preferenceStore: UserDefaults = .standard) {
+        preference = PreferenceLearner(store: preferenceStore)
+    }
 
     /// 决定性瞬间：人脸质量 × 锐度峰值。
     @Published private(set) var moment = MomentState()
