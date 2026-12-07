@@ -61,6 +61,8 @@ final class CameraSession: NSObject, ObservableObject {
     private var configured = false
     private var lastAnalysisTime: CFAbsoluteTime = 0
     private var pendingRequest: CaptureRequest?
+    private var bracketPhotos: [AVCapturePhoto] = []
+    private var bracketTotal = 0
 
     private struct CaptureRequest {
         var plan: CropPlan?
@@ -298,7 +300,7 @@ final class CameraSession: NSObject, ObservableObject {
 
     // MARK: - Capture
 
-    func capture(plan: CropPlan?, aspect: AspectRatio, look: LookPreset) {
+    func capture(plan: CropPlan?, aspect: AspectRatio, look: LookPreset, useBracket: Bool = false) {
         guard !isCapturing else { return }
         isCapturing = true
 
@@ -317,13 +319,37 @@ final class CameraSession: NSObject, ObservableObject {
                 return
             }
             self.pendingRequest = request
-            let settings = AVCapturePhotoSettings()
-            settings.photoQualityPrioritization = .quality
-            self.photoOutput.capturePhoto(with: settings, delegate: self)
+
+            if useBracket,
+               self.photoOutput.maxBracketedCapturePhotoCount >= 3,
+               let settings = self.makeBracketSettings() {
+                self.bracketPhotos = []
+                self.bracketTotal = 3
+                self.photoOutput.capturePhoto(with: settings, delegate: self)
+            } else {
+                let settings = AVCapturePhotoSettings()
+                settings.photoQualityPrioritization = .quality
+                self.photoOutput.capturePhoto(with: settings, delegate: self)
+            }
         }
     }
 
-    private func finishCapture(_ image: UIImage, request: CaptureRequest?) {
+    private func makeBracketSettings() -> AVCapturePhotoBracketSettings? {
+        guard photoOutput.maxBracketedCapturePhotoCount >= 3 else { return nil }
+        let settings = AVCapturePhotoBracketSettings(
+            rawPixelFormatType: 0,
+            processedFormat: [AVVideoCodecKey: AVVideoCodecType.hevc],
+            bracketedSettings: [
+                AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: -1.0),
+                AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: 0.0),
+                AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: 1.0)
+            ])
+        settings.photoQualityPrioritization = .quality
+        settings.isLensStabilizationEnabled = true
+        return settings
+    }
+
+    private func finishCapture(_ image: UIImage, fusion: PhotoProcessor.FusionInputs?, request: CaptureRequest?) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let normalized = PhotoProcessor.normalized(image)
@@ -332,7 +358,8 @@ final class CameraSession: NSObject, ObservableObject {
                 crop: request?.plan?.rect,
                 analysisAspect: request?.analysisAspect ?? 0.5625,
                 aspect: request?.aspect ?? .fourFive,
-                look: request?.look ?? .natural
+                look: request?.look ?? .natural,
+                fusion: fusion
             )
             guard let rendered else {
                 DispatchQueue.main.async {
@@ -403,6 +430,30 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishProcessingPhoto photo: AVCapturePhoto,
                      error: Error?) {
+        // 三连拍路径：按顺序收集 dark / mid / bright。
+        if bracketTotal > 0 {
+            if let error {
+                bracketPhotos = []
+                bracketTotal = 0
+                pendingRequest = nil
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "连拍失败：\(error.localizedDescription)"
+                }
+                return
+            }
+            bracketPhotos.append(photo)
+            if bracketPhotos.count >= bracketTotal {
+                let photos = bracketPhotos
+                let request = pendingRequest
+                bracketPhotos = []
+                bracketTotal = 0
+                pendingRequest = nil
+                finishBracket(photos, request: request)
+            }
+            return
+        }
+
         let request = pendingRequest
         pendingRequest = nil
 
@@ -420,6 +471,24 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
             }
             return
         }
-        finishCapture(image, request: request)
+        finishCapture(image, fusion: nil, request: request)
+    }
+
+    private func finishBracket(_ photos: [AVCapturePhoto], request: CaptureRequest?) {
+        let images = photos.compactMap { photo -> UIImage? in
+            guard let data = photo.fileDataRepresentation() else { return nil }
+            return UIImage(data: data)
+        }
+        // photos[0] = -1EV, photos[1] = 0EV（基准）, photos[2] = +1EV
+        guard images.count == 3 else {
+            DispatchQueue.main.async {
+                self.isCapturing = false
+                self.lastError = "多帧拍摄失败"
+            }
+            return
+        }
+        finishCapture(images[1],
+                      fusion: PhotoProcessor.FusionInputs(dark: images[0], bright: images[2]),
+                      request: request)
     }
 }

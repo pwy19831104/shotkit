@@ -26,6 +26,12 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var zoomTarget: CGFloat?
     @Published private(set) var exposureBias: Float = 0
 
+    /// 大光比场景建议三连拍曝光融合（夜景/逆光）。
+    var shouldUseBracket: Bool {
+        guard let analysis else { return false }
+        return ExposureFusion.shouldBracket(analysis, mode: effectiveMode)
+    }
+
     /// 请求相机平滑变焦。
     var onZoomRequest: ((CGFloat) -> Void)?
     /// 请求相机调整曝光补偿。

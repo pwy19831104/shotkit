@@ -29,14 +29,29 @@ enum LookPreset: String, CaseIterable, Identifiable {
 enum PhotoProcessor {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
+    /// 三连拍融合输入：mid 就是 render 的入参 image。
+    struct FusionInputs {
+        var dark: UIImage
+        var bright: UIImage
+    }
+
     static func render(image: UIImage,
                        crop: CGRect?,
                        analysisAspect: CGFloat,
                        aspect: AspectRatio,
-                       look: LookPreset) -> UIImage? {
+                       look: LookPreset,
+                       fusion: FusionInputs? = nil) -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
         let extent = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
         var ciImage = CIImage(cgImage: cgImage)
+
+        // 1. 多帧曝光融合（全分辨率，再裁切）。
+        if let fusion,
+           let darkImage = CIImage(image: fusion.dark),
+           let brightImage = CIImage(image: fusion.bright),
+           let fused = ExposureFusion.fuse(dark: darkImage, mid: ciImage, bright: brightImage) {
+            ciImage = fused
+        }
 
         if let crop, crop.width > 0.02, crop.height > 0.02 {
             let photoRect = CropMapper.photoRect(for: crop,

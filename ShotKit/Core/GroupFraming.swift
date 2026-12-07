@@ -29,13 +29,19 @@ enum SceneClassifier {
     ]
 
     /// 前 N 个分类标签累计投票，最高类别超过 0.35 才采信。
+    /// 匹配按「词条」进行：单关键词要等于某个完整词（如 "sky" 不能命中 "skyscraper"），
+    /// 带下划线的短语关键词才做子串匹配（如 "golden_retriever"）。
     static func category(from labels: [(identifier: String, confidence: CGFloat)]) -> Category? {
         var scores: [Category: CGFloat] = [:]
 
         for (identifier, confidence) in labels {
-            let lower = identifier.lowercased()
+            let tokens = identifier
+                .split { !$0.isLetter && !$0.isNumber }
+                .map { $0.lowercased() }
             for (category, keywords) in keywordSets {
-                if keywords.contains(where: { lower.contains($0) }) {
+                if keywords.contains(where: { keyword in
+                    keyword.contains("_") ? identifier.contains(keyword) : tokens.contains(keyword)
+                }) {
                     scores[category, default: 0] += confidence
                 }
             }

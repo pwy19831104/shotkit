@@ -153,6 +153,105 @@ final class ZoomAdvisorTests: XCTestCase {
     }
 }
 
+final class ExposureFusionTests: XCTestCase {
+    func testShouldBracketDecision() {
+        var highDR = FrameAnalysis()
+        highDR.highlightClipping = 0.10
+        highDR.shadowClipping = 0.40
+        XCTAssertTrue(ExposureFusion.shouldBracket(highDR, mode: .street))
+
+        var shadowsOnly = FrameAnalysis()
+        shadowsOnly.highlightClipping = 0.02
+        shadowsOnly.shadowClipping = 0.50
+        XCTAssertFalse(ExposureFusion.shouldBracket(shadowsOnly, mode: .street))
+
+        var highlightsOnly = FrameAnalysis()
+        highlightsOnly.highlightClipping = 0.20
+        highlightsOnly.shadowClipping = 0.10
+        XCTAssertFalse(ExposureFusion.shouldBracket(highlightsOnly, mode: .street))
+
+        var night = FrameAnalysis()
+        night.highlightClipping = 0.0
+        night.shadowClipping = 0.40
+        XCTAssertTrue(ExposureFusion.shouldBracket(night, mode: .night))
+
+        XCTAssertFalse(ExposureFusion.shouldBracket(nil, mode: .street))
+    }
+
+    func testBlendPullsHighlightsFromDarkFrame() {
+        let extent = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let dark = CIImage(color: CIColor(red: 0.2, green: 0.2, blue: 0.2)).cropped(to: extent)
+        let mid = CIImage(color: CIColor(red: 0.95, green: 0.95, blue: 0.95)).cropped(to: extent)
+        let bright = CIImage(color: CIColor(red: 0.95, green: 0.95, blue: 0.95)).cropped(to: extent)
+
+        guard let out = ExposureFusion.blendExposures(alignedDark: dark,
+                                                     mid: mid,
+                                                     alignedBright: bright,
+                                                     extent: extent) else {
+            XCTFail("融合失败")
+            return
+        }
+        let value = Self.renderCenterPixel(out, extent: extent)
+        XCTAssertLessThan(value, 0.35, "高光区应换成暗帧，实际 \(value)")
+    }
+
+    func testBlendPullsShadowsFromBrightFrame() {
+        let extent = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let dark = CIImage(color: CIColor(red: 0.1, green: 0.1, blue: 0.1)).cropped(to: extent)
+        let mid = CIImage(color: CIColor(red: 0.1, green: 0.1, blue: 0.1)).cropped(to: extent)
+        let bright = CIImage(color: CIColor(red: 0.8, green: 0.8, blue: 0.8)).cropped(to: extent)
+
+        guard let out = ExposureFusion.blendExposures(alignedDark: dark,
+                                                     mid: mid,
+                                                     alignedBright: bright,
+                                                     extent: extent) else {
+            XCTFail("融合失败")
+            return
+        }
+        let value = Self.renderCenterPixel(out, extent: extent)
+        XCTAssertGreaterThan(value, 0.55, "阴影区应换成亮帧，实际 \(value)")
+    }
+
+    func testBlendKeepsMidtones() {
+        let extent = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let dark = CIImage(color: CIColor(red: 0.2, green: 0.2, blue: 0.2)).cropped(to: extent)
+        let mid = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: extent)
+        let bright = CIImage(color: CIColor(red: 0.8, green: 0.8, blue: 0.8)).cropped(to: extent)
+
+        guard let out = ExposureFusion.blendExposures(alignedDark: dark,
+                                                     mid: mid,
+                                                     alignedBright: bright,
+                                                     extent: extent) else {
+            XCTFail("融合失败")
+            return
+        }
+        let value = Self.renderCenterPixel(out, extent: extent)
+        XCTAssertEqual(value, 0.5, accuracy: 0.08, "中间调应基本保持基准帧，实际 \(value)")
+    }
+
+    private static func renderCenterPixel(_ image: CIImage, extent: CGRect) -> CGFloat {
+        let width = Int(extent.width)
+        let height = Int(extent.height)
+        let rowBytes = width * 4
+        var bitmap = [UInt8](repeating: 0, count: rowBytes * height)
+        let context = CIContext(options: [.cacheIntermediates: false])
+        context.render(image,
+                       toBitmap: &bitmap,
+                       rowBytes: rowBytes,
+                       bounds: extent,
+                       format: .RGBA8,
+                       colorSpace: CGColorSpaceCreateDeviceRGB())
+        // 取中心像素，避开羽化对边缘的影响。
+        let x = width / 2
+        let y = height / 2
+        let offset = y * rowBytes + x * 4
+        let r = Double(bitmap[offset]) / 255.0
+        let g = Double(bitmap[offset + 1]) / 255.0
+        let b = Double(bitmap[offset + 2]) / 255.0
+        return CGFloat(0.299 * r + 0.587 * g + 0.114 * b)
+    }
+}
+
 final class GroupFramingTests: XCTestCase {
     func testFacesUnionWithPaddingAndMemberCount() {
         let faces = [

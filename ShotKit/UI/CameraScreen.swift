@@ -318,6 +318,15 @@ struct CameraScreen: View {
             }
             .buttonStyle(.plain)
             .disabled(camera.isCapturing)
+            .overlay(alignment: .top) {
+                if director.shouldUseBracket {
+                    Text("HDR 多帧")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color.accentGold)
+                        .offset(y: -14)
+                        .allowsHitTesting(false)
+                }
+            }
 
             Spacer()
 
@@ -359,7 +368,8 @@ struct CameraScreen: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
                        aspect: director.aspect,
-                       look: director.effectiveMode.look)
+                       look: director.effectiveMode.look,
+                       useBracket: director.shouldUseBracket)
     }
 }
 
