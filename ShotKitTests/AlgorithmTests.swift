@@ -1599,3 +1599,88 @@ extension CompositionLibraryTests {
         }
     }
 }
+
+// MARK: - v24 算法性能补齐
+
+extension PerformanceTests {
+    func testStabilizerThroughput() {
+        var stabilizer = Stabilizer()
+        measure {
+            for _ in 0..<500 {
+                var analysis = FrameAnalysis()
+                analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+                analysis.eyeCenter = CGPoint(x: 0.5, y: 0.34)
+                analysis.horizonAngle = 1.5
+                analysis.brightness = 0.5
+                _ = stabilizer.stabilize(analysis)
+            }
+        }
+    }
+
+    func testGeometryFeaturesThroughput() {
+        let grid = (0..<16).map { col in (0..<24).map { row in CGFloat((col + row) % 3) * 0.1 + 0.3 } }
+        measure {
+            for _ in 0..<200 {
+                _ = GeometryFeatures.symmetry(grid: grid)
+                _ = GeometryFeatures.leadingLine(grid: grid)
+            }
+        }
+    }
+
+    func testHorizonLocatorThroughput() {
+        var profile = [CGFloat](repeating: 0.2, count: 48)
+        for index in 24..<48 { profile[index] = 0.8 }
+        measure {
+            for _ in 0..<200 {
+                _ = HorizonLocator.detect(profile: profile)
+            }
+        }
+    }
+
+    func testGroupFramingThroughput() {
+        let faces = [
+            CGRect(x: 0.30, y: 0.30, width: 0.15, height: 0.20),
+            CGRect(x: 0.55, y: 0.28, width: 0.15, height: 0.20)
+        ]
+        measure {
+            for _ in 0..<500 {
+                _ = GroupFraming.subject(faces: faces)
+            }
+        }
+    }
+
+    func testCompositionCoachThroughput() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.faceYaw = 0.4
+        analysis.brightness = 0.5
+        let plan = CropPlanner.plan(analysis: analysis, mode: .portrait, aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: 1080.0 / 1920.0)
+        measure {
+            for _ in 0..<500 {
+                _ = CompositionCoach.explain(analysis: analysis, plan: plan, mode: .portrait)
+            }
+        }
+    }
+
+    func testExposureFusionThroughput() {
+        let extent = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let dark = CIImage(color: CIColor(red: 0.2, green: 0.2, blue: 0.2)).cropped(to: extent)
+        let mid = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: extent)
+        let bright = CIImage(color: CIColor(red: 0.8, green: 0.8, blue: 0.8)).cropped(to: extent)
+        let context = CIContext(options: [.cacheIntermediates: false])
+        measure {
+            for _ in 0..<10 {
+                guard let out = ExposureFusion.blendExposures(alignedDark: dark,
+                                                              mid: mid,
+                                                              alignedBright: bright,
+                                                              extent: extent) else { continue }
+                var bitmap = [UInt8](repeating: 0, count: 16 * 16 * 4)
+                context.render(out, toBitmap: &bitmap, rowBytes: 64, bounds: extent,
+                               format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+            }
+        }
+    }
+}
