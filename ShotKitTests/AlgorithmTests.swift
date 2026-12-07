@@ -894,14 +894,17 @@ final class StaticPhotoAnalyzerTests: XCTestCase {
     /// 竖图左白右黑 → 顺时针旋转 90° 后：原图左边（白）在缓冲区顶部（顶部朝右）。
     func testBufferRotatesContentClockwise() {
         let image = makePortrait(left: .white, right: .black)
-        guard let buffer = StaticPhotoAnalyzer.makeBuffer(from: image) else {
+        guard let staticBuffer = StaticPhotoAnalyzer.makeBuffer(from: image) else {
             XCTFail("buffer 创建失败")
             return
         }
+        let buffer = staticBuffer.pixelBuffer
 
         // 1080×1920 → scale=1，旋转后 1920×1080
         XCTAssertEqual(CVPixelBufferGetWidth(buffer), 1920)
         XCTAssertEqual(CVPixelBufferGetHeight(buffer), 1080)
+        XCTAssertEqual(staticBuffer.orientation, .right)
+        XCTAssertTrue(staticBuffer.upright)
 
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
@@ -1156,5 +1159,86 @@ final class BatchProcessorTests: XCTestCase {
         }
         wait(for: [done], timeout: 5)
         XCTAssertEqual(processed, 2)
+    }
+}
+
+// MARK: - v12 横屏照片 + 新 look
+
+final class LandscapePhotoTests: XCTestCase {
+    private func makeLandscape(left: UIColor, right: UIColor) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: 1200, height: 800)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            left.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
+            right.setFill()
+            context.fill(CGRect(x: 600, y: 0, width: 600, height: 800))
+        }
+    }
+
+    func testLandscapeBufferKeepsOrientation() {
+        let image = makeLandscape(left: .white, right: .black)
+        guard let staticBuffer = StaticPhotoAnalyzer.makeBuffer(from: image) else {
+            XCTFail("buffer 创建失败")
+            return
+        }
+        // 1200×800 → scale=1，不旋转：buffer 保持横图、upright=false、orientation .up
+        XCTAssertEqual(CVPixelBufferGetWidth(staticBuffer.pixelBuffer), 1200)
+        XCTAssertEqual(CVPixelBufferGetHeight(staticBuffer.pixelBuffer), 800)
+        XCTAssertEqual(staticBuffer.orientation, .up)
+        XCTAssertFalse(staticBuffer.upright)
+
+        let buffer = staticBuffer.pixelBuffer
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else {
+            XCTFail("Y 平面为空")
+            return
+        }
+        let bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        let pointer = base.assumingMemoryBound(to: UInt8.self)
+        // 不旋转：左边白（列 0）、右边黑（最后一列）
+        let leftLuma = pointer[bytesPerRow * 400]
+        let rightLuma = pointer[bytesPerRow * 400 + 1199]
+        XCTAssertGreaterThan(leftLuma, 180, "左边应为白色")
+        XCTAssertLessThan(rightLuma, 80, "右边应为黑色")
+    }
+
+    func testLandscapeAnalyzeReportsWideAspect() {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 800)).image { context in
+            UIColor(white: 0.5, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
+        }
+        let expectation = expectation(description: "landscape analysis")
+        StaticPhotoAnalyzer.analyze(image) { analysis in
+            XCTAssertGreaterThan(analysis.imageAspect, 1.0)
+            XCTAssertEqual(analysis.imageAspect, 1.5, accuracy: 0.05)
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 30)
+    }
+}
+
+final class NewLookTests: XCTestCase {
+    func testFilmAndNoirRender() {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 600), format: format).image { context in
+            UIColor(red: 0.6, green: 0.4, blue: 0.3, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 400, height: 600))
+        }
+
+        let film = PhotoProcessor.render(image: image, crop: nil, analysisAspect: 0.5625,
+                                         aspect: .fourFive, look: .film)
+        let noir = PhotoProcessor.render(image: image, crop: nil, analysisAspect: 0.5625,
+                                         aspect: .fourFive, look: .noir)
+        XCTAssertNotNil(film)
+        XCTAssertNotNil(noir)
+        // 尺寸与原图一致（无裁切）
+        XCTAssertEqual(film!.size.width, 400)
+        XCTAssertEqual(film!.size.height, 600)
     }
 }

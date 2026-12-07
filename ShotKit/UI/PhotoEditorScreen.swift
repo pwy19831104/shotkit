@@ -15,6 +15,10 @@ struct PhotoEditorScreen: View {
     @State private var score: Int?
     @State private var hint: String?
     @State private var showOriginal = false
+    @State private var look: LookPreset = .natural
+    @State private var storedAnalysis: FrameAnalysis?
+    @State private var storedMode: SceneMode = .auto
+    @State private var renderGeneration = 0
 
     var body: some View {
         ZStack {
@@ -24,18 +28,20 @@ struct PhotoEditorScreen: View {
                 VStack(spacing: 14) {
                     header
 
+                    lookBar
+
                     Group {
-                        if selected == .safety {
+                        if let render = renders[selected] {
+                            BeforeAfterPreview(rendered: render,
+                                               original: image,
+                                               showOriginal: $showOriginal)
+                        } else if selected == .safety {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFit()
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-                        } else if let render = renders[selected] {
-                            BeforeAfterPreview(rendered: render,
-                                               original: image,
-                                               showOriginal: $showOriginal)
                         } else {
                             ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
@@ -87,6 +93,29 @@ struct PhotoEditorScreen: View {
         }
     }
 
+    private var lookBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(LookPreset.allCases) { preset in
+                    Button {
+                        look = preset
+                        rebuildContextAndRender()
+                    } label: {
+                        Text(preset.title)
+                            .font(.system(size: 12, weight: look == preset ? .bold : .medium))
+                            .foregroundStyle(look == preset ? Color.black : Color.white.opacity(0.8))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(look == preset ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .padding(.horizontal, 16)
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Text("相册大师构图")
@@ -118,14 +147,20 @@ struct PhotoEditorScreen: View {
     private func analyze() {
         StaticPhotoAnalyzer.analyze(image) { analysis in
             let mode = MasterDirector.detect(analysis)
-            let context = VariantRendering.Context(analysis: analysis,
-                                                   mode: mode,
-                                                   aspect: mode.aspect,
-                                                   look: mode.look,
-                                                   analysisAspect: analysis.imageAspect,
-                                                   visible: CGRect(x: 0, y: 0, width: 1, height: 1))
             DispatchQueue.main.async {
-                self.context = context
+                storedAnalysis = analysis
+                storedMode = mode
+                if look == .natural, mode.look != .natural {
+                    look = mode.look // 首次分析用场景推荐 look
+                }
+                rebuildContextAndRender()
+
+                let context = VariantRendering.Context(analysis: analysis,
+                                                       mode: mode,
+                                                       aspect: mode.aspect,
+                                                       look: look,
+                                                       analysisAspect: analysis.imageAspect,
+                                                       visible: CGRect(x: 0, y: 0, width: 1, height: 1))
                 let plan = VariantRendering.plan(for: context, variant: .safety)
                 let result = CompositionRules.evaluate(analysis: analysis,
                                                        plan: plan,
@@ -133,17 +168,34 @@ struct PhotoEditorScreen: View {
                                                        visible: context.visible)
                 score = result.score
                 hint = result.hints.first
+            }
+        }
+    }
 
-                for variant in [CropVariant.closeUp, CropVariant.room] {
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let rendered = VariantRendering.render(image: image,
-                                                               context: context,
-                                                               variant: variant)
-                        if let rendered {
-                            DispatchQueue.main.async {
-                                renders[variant] = rendered
-                            }
-                        }
+    /// look 切换或分析完成时重建上下文并重渲染全部变体（generation 防旧任务覆盖）。
+    private func rebuildContextAndRender() {
+        guard let storedAnalysis else { return }
+        let mode = storedMode
+        let context = VariantRendering.Context(analysis: storedAnalysis,
+                                               mode: mode,
+                                               aspect: mode.aspect,
+                                               look: look,
+                                               analysisAspect: storedAnalysis.imageAspect,
+                                               visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+        self.context = context
+        renderGeneration += 1
+        let generation = renderGeneration
+        renders = [:]
+
+        for variant in CropVariant.allCases {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let rendered = VariantRendering.render(image: image,
+                                                       context: context,
+                                                       variant: variant)
+                if let rendered {
+                    DispatchQueue.main.async {
+                        guard generation == self.renderGeneration else { return }
+                        renders[variant] = rendered
                     }
                 }
             }
@@ -152,7 +204,7 @@ struct PhotoEditorScreen: View {
 
     private func saveSelected() {
         let imageToSave: UIImage
-        if selected == .safety {
+        if selected == .safety, renders[.safety] == nil {
             imageToSave = image
         } else {
             guard let render = renders[selected] else { return }

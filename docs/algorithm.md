@@ -33,6 +33,8 @@
 | B6 | 设备分级门控 | HDR 不看设备，老机型会卡 | ✅ v10 |
 | C1 | 相册批量 | 只能一张张处理旧照片 | ✅ v11 |
 | C2 | 成片前后对比 | 看不到大师改了什么 | ✅ v11 |
+| C3 | 横屏照片 | 静态分析只支持竖图，横图变形 | ✅ v12 |
+| C4 | 风格 look 扩展 | 只有 3 种风格，选择器不暴露 | ✅ v12 |
 
 ---
 
@@ -125,13 +127,19 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v12）
+## 下一批（v13）
 
 1. **非破坏编辑**：构图数据存 App 内，随时可改。
-2. **风格商店**：更多 look 预设（胶片/电影/黑白变体）。
-3. **横屏照片支持**：静态分析支持横构图照片。
+2. **真机验收**：全部 A1-C4 能力上真机验证（README 验收清单）。
 
 ---
+
+## C3 横屏照片 + C4 风格 look ✅
+
+- **C3**：`StaticPhotoAnalyzer.makeBuffer` 返回 `StaticBuffer`（buffer + orientation + upright 三件套）——横图直接缩放不旋转（.up/upright=false），竖图保持旋转路径（.right/upright=true）。
+- **C4**：`LookPreset` 新增胶片（褪色暖调+暗角）与硬调（高反差黑白+强暗角）；`PhotoEditorScreen` 加 look 选择条（5 种风格），切换重渲染全部变体（generation 防旧任务覆盖）；首次分析默认用场景推荐 look。
+- 测试：`LandscapePhotoTests`（横图 buffer 方向/尺寸/左右像素、analyze 宽高比）、`NewLookTests`（film/noir 渲染）。
+
 
 ## C1 相册批量 + C2 成片前后对比 ✅
 

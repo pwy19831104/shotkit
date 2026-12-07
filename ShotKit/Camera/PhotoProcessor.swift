@@ -5,7 +5,9 @@ import UIKit
 enum LookPreset: String, CaseIterable, Identifiable {
     case natural
     case cinematic
+    case film
     case mono
+    case noir
 
     var id: String { rawValue }
 
@@ -13,7 +15,9 @@ enum LookPreset: String, CaseIterable, Identifiable {
         switch self {
         case .natural: "自然"
         case .cinematic: "电影"
+        case .film: "胶片"
         case .mono: "黑白"
+        case .noir: "硬调"
         }
     }
 
@@ -21,7 +25,9 @@ enum LookPreset: String, CaseIterable, Identifiable {
         switch self {
         case .natural: "肤色讨喜，高光柔"
         case .cinematic: "冷暖分离，暗角压边"
+        case .film: "暖调褪色，怀旧颗粒"
         case .mono: "硬朗层次，纪实感"
+        case .noir: "高反差，戏剧性"
         }
     }
 }
@@ -139,6 +145,35 @@ enum PhotoProcessor {
             output = output.applyingFilter("CIVignette", parameters: [
                 kCIInputIntensityKey: 0.3,
                 kCIInputRadiusKey: 1.7
+            ])
+
+        case .film:
+            // 胶片：褪色暖调 + 降饱和 + 轻微颗粒感（用色差模拟）
+            output = output.applyingFilter("CIPhotoEffectTransfer")
+            output = output.applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 0.88,
+                kCIInputContrastKey: 1.03,
+                kCIInputBrightnessKey: 0.01
+            ])
+            output = output.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 6100, y: -4)
+            ])
+            output = output.applyingFilter("CIVignette", parameters: [
+                kCIInputIntensityKey: 0.35,
+                kCIInputRadiusKey: 1.5
+            ])
+
+        case .noir:
+            // 硬调：高反差黑白 + 强暗角
+            output = output.applyingFilter("CIPhotoEffectNoir")
+            output = output.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: 1.18,
+                kCIInputBrightnessKey: -0.01
+            ])
+            output = output.applyingFilter("CIVignette", parameters: [
+                kCIInputIntensityKey: 0.55,
+                kCIInputRadiusKey: 1.4
             ])
         }
         return output
