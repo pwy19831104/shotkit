@@ -105,6 +105,8 @@ final class CameraSession: NSObject, ObservableObject {
         var skipRendering: Bool = false
         /// 前置自拍镜像。
         var mirrored: Bool = false
+        /// 是否三连拍 HDR。
+        var useBracket: Bool = false
 
         var caption: String {
             if skipRendering { return "原图" }
@@ -521,6 +523,9 @@ final class CameraSession: NSObject, ObservableObject {
 
     // MARK: - Capture
 
+    /// 连拍队列：拍摄中按快门时保留最新一张请求，当前张保存完成后立即执行。
+    private var queuedCapture: CaptureRequest?
+
     func capture(plan: CropPlan?,
                  aspect: AspectRatio,
                  look: LookPreset,
@@ -528,9 +533,6 @@ final class CameraSession: NSObject, ObservableObject {
                  mode: SceneMode,
                  visible: CGRect,
                  useBracket: Bool = false) {
-        guard !isCapturing else { return }
-        isCapturing = true
-
         let request = CaptureRequest(plan: plan,
                                      aspect: aspect,
                                      look: look,
@@ -539,8 +541,18 @@ final class CameraSession: NSObject, ObservableObject {
                                      mode: mode,
                                      visible: visible,
                                      skipRendering: renderHealth.isOpen,
-                                     mirrored: CameraPolicy.isMirrored(for: position))
+                                     mirrored: CameraPolicy.isMirrored(for: position),
+                                     useBracket: useBracket)
 
+        guard !isCapturing else {
+            queuedCapture = request // 只保留最新一次，连拍不堆积
+            return
+        }
+        isCapturing = true
+        beginCapture(request)
+    }
+
+    private func beginCapture(_ request: CaptureRequest) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard self.photoOutput.connection(with: .video) != nil else {
@@ -552,7 +564,7 @@ final class CameraSession: NSObject, ObservableObject {
             }
             self.pendingRequest = request
 
-            if useBracket,
+            if request.useBracket,
                self.photoOutput.maxBracketedCapturePhotoCount >= 3,
                let settings = self.makeBracketSettings() {
                 self.bracketPhotos = []
@@ -648,6 +660,12 @@ final class CameraSession: NSObject, ObservableObject {
                         self.captureCount += 1
                     } else {
                         self.lastError = error?.localizedDescription ?? "保存失败"
+                    }
+                    // 连拍队列：当前张结束立即执行排队的下一张
+                    if let queued = self.queuedCapture {
+                        self.queuedCapture = nil
+                        self.isCapturing = true
+                        self.beginCapture(queued)
                     }
                 }
             }
