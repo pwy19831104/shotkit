@@ -41,6 +41,8 @@ struct FrameAnalysis {
     var faceQuality: CGFloat?
     /// 最近一次场景分类的前 N 个标签。
     var sceneLabels: [(identifier: String, confidence: CGFloat)] = []
+    /// 帧采集时刻（CFAbsoluteTime），快门时校验新鲜度用。
+    var capturedAt: TimeInterval = 0
     var processingTime: TimeInterval = 0
 
     var primarySubject: CGRect? {

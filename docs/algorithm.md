@@ -26,6 +26,11 @@
 | A17 | 多构图方案 | 强制单一裁切，用户无选择权 | ✅ v5 |
 | A18 | 偏好学习 | 构图参数固定，不懂用户审美 | ✅ v5 |
 | A19 | 相册照片大师构图 | 只能拍时构图，旧照片无法增值 | ✅ v8 |
+| B1 | 生命周期状态机 | 零散布尔值管理会话，迁移不幂等 | ✅ v9 |
+| B2 | desired/applied 分离 | 会话未就绪时变焦/曝光被静默丢弃 | ✅ v9 |
+| B4 | 分析帧新鲜度 | 快门用过期分析帧，构图框与画面错位 | ✅ v9 |
+| B5 | 会话中断恢复 | 来电/切后台后变焦、曝光状态丢失 | ✅ v9 |
+| B6 | 设备分级门控 | HDR 不看设备，老机型会卡 | 待做 |
 
 ---
 
@@ -105,11 +110,25 @@
 
 ---
 
-## 下一批（v9）
+## B 批：相机生命周期健壮性（对标美摄 SDK 接入工程模式）✅
 
-1. **相册批量**：多选照片批量大师构图。
-2. **成片前后对比**：变体预览支持左右滑动对比原图。
-3. **非破坏编辑**：构图数据存 App 内，随时可改。
+审查美摄 NveEffectKit 接入包（SKILL.md + 工程模板）后落地四个工程模式：
+
+- **B1 显式生命周期状态机**：`idle→requestingPermission→configuring→running↔interrupted→stopped`，非法迁移返回 nil（幂等）。CameraSession 弃用零散布尔值，中断通知驱动迁移。
+- **B2 desired/applied 分离**：`LatestValueControls`（每键一个槽位的最新值队列，对标美摄 LatestValueQueue）——会话未就绪时变焦/曝光写入 pending，就绪后 drain 回放。
+- **B4 分析帧新鲜度**：`FrameAnalysis.capturedAt` + 150ms 阈值（对标美摄 100ms 配对上限，按 8fps 放宽）。快门/自动捕捉时分析帧过期就用原图拍摄，不套错位构图框。
+- **B5 中断恢复**：监听 `AVCaptureSessionWasInterrupted/InterruptionEnded`，恢复后回放 pending 控件状态。
+
+测试：`CameraLifecycleTests`（合法/非法/幂等迁移）、`LatestValueControlsTests`（最新值胜出、drain 清空）、`FrameFreshnessTests`（阈值边界、缺失时间戳）。
+
+**注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
+
+## 下一批（v10）
+
+1. **B6 设备分级门控**：HDR 三连拍在低端机禁用（按处理耗时/热状态判断）。
+2. **B3 渲染容错**：成片渲染失败回退保存原图 + 连续失败熔断。
+3. **相册批量**：多选照片批量大师构图。
+4. **成片前后对比**：变体预览左右滑动对比原图。
 
 ---
 

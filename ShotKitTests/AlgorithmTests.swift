@@ -959,3 +959,80 @@ final class StaticPhotoAnalyzerTests: XCTestCase {
         wait(for: [expectation], timeout: 30)
     }
 }
+
+// MARK: - B 批：相机生命周期健壮性（对标美摄工程模式）
+
+final class CameraLifecycleTests: XCTestCase {
+    func testHappyPathTransitions() {
+        XCTAssertEqual(CameraLifecycle.next(.idle, event: .requestStart), .requestingPermission)
+        XCTAssertEqual(CameraLifecycle.next(.requestingPermission, event: .permissionGranted), .configuring)
+        XCTAssertEqual(CameraLifecycle.next(.configuring, event: .configureFinished), .running)
+        XCTAssertEqual(CameraLifecycle.next(.running, event: .requestStop), .stopped)
+        XCTAssertEqual(CameraLifecycle.next(.stopped, event: .requestStart), .requestingPermission)
+    }
+
+    func testInterruptionCycleRestoresRunning() {
+        XCTAssertEqual(CameraLifecycle.next(.running, event: .interruptionBegan), .interrupted)
+        XCTAssertEqual(CameraLifecycle.next(.interrupted, event: .interruptionEnded), .configuring)
+        XCTAssertEqual(CameraLifecycle.next(.configuring, event: .configureFinished), .running)
+    }
+
+    func testIllegalTransitionsReturnNil() {
+        // 未请求就开始配置、运行中重复开始等非法迁移
+        XCTAssertNil(CameraLifecycle.next(.idle, event: .configureFinished))
+        XCTAssertNil(CameraLifecycle.next(.running, event: .permissionGranted))
+        XCTAssertNil(CameraLifecycle.next(.interrupted, event: .interruptionBegan))
+        XCTAssertNil(CameraLifecycle.next(.stopped, event: .interruptionEnded))
+        // 中断结束但当前不是 interrupted：忽略
+        XCTAssertNil(CameraLifecycle.next(.running, event: .interruptionEnded))
+    }
+
+    func testFailureTransitions() {
+        XCTAssertEqual(CameraLifecycle.next(.configuring, event: .configureFailed), .idle)
+        XCTAssertEqual(CameraLifecycle.next(.requestingPermission, event: .permissionDenied), .idle)
+    }
+}
+
+final class LatestValueControlsTests: XCTestCase {
+    func testLatestValueWins() {
+        var controls = LatestValueControls()
+        controls.setZoom(2.0)
+        controls.setZoom(3.0)
+        controls.setExposureBias(0.3)
+        controls.setExposureBias(0.7)
+
+        let snapshot = controls.drain()
+        XCTAssertEqual(snapshot.zoom, 3.0)
+        XCTAssertEqual(snapshot.exposureBias, 0.7)
+        // drain 后清空
+        XCTAssertNil(controls.drain().zoom)
+    }
+
+    func testClearZoomOnly() {
+        var controls = LatestValueControls()
+        controls.setZoom(2.0)
+        controls.setExposureBias(0.3)
+        controls.clearZoom()
+        let snapshot = controls.drain()
+        XCTAssertNil(snapshot.zoom)
+        XCTAssertEqual(snapshot.exposureBias, 0.3)
+    }
+}
+
+final class FrameFreshnessTests: XCTestCase {
+    func testFreshFrameIsAccepted() {
+        let now = CFAbsoluteTimeGetCurrent()
+        XCTAssertTrue(FrameFreshness.isFresh(capturedAt: now - 0.05, now: now))
+        XCTAssertTrue(FrameFreshness.isFresh(capturedAt: now - 0.15, now: now))
+    }
+
+    func testStaleFrameIsRejected() {
+        let now = CFAbsoluteTimeGetCurrent()
+        XCTAssertFalse(FrameFreshness.isFresh(capturedAt: now - 0.2, now: now))
+        XCTAssertFalse(FrameFreshness.isFresh(capturedAt: now - 2.0, now: now))
+    }
+
+    func testMissingTimestampIsRejected() {
+        XCTAssertFalse(FrameFreshness.isFresh(capturedAt: nil))
+    }
+}

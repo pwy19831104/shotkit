@@ -432,7 +432,8 @@ struct CameraScreen: View {
 
     private func shoot() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
+        let plan = director.autoFraming && director.isAnalysisFresh ? director.cropPlan : nil
+        camera.capture(plan: plan,
                        aspect: director.aspect,
                        look: director.effectiveMode.look,
                        analysis: director.analysis,

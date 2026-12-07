@@ -78,6 +78,7 @@ final class CompositionAnalyzer {
             let counter = self.frameCounter
             self.frameCounter += 1
             var analysis = FrameAnalysis()
+            analysis.capturedAt = started
 
             let pixelWidth = CVPixelBufferGetWidth(buffer)
             let pixelHeight = CVPixelBufferGetHeight(buffer)

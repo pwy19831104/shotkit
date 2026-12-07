@@ -53,6 +53,11 @@ final class MasterDirector: ObservableObject {
         return ExposureFusion.shouldBracket(analysis, mode: effectiveMode)
     }
 
+    /// 分析帧是否还新鲜（快门时构图框与画面是否对得上）。
+    var isAnalysisFresh: Bool {
+        FrameFreshness.isFresh(capturedAt: analysis?.capturedAt)
+    }
+
     /// 当前帧对应的预览可见区域。
     func currentVisible() -> CGRect {
         guard let analysis else { return CGRect(x: 0, y: 0, width: 1, height: 1) }

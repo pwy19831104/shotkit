@@ -49,6 +49,7 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var permission: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @Published private(set) var hasCamera = false
     @Published private(set) var isRunning = false
+    @Published private(set) var lifecycleState: CameraLifecycle.State = .idle
     @Published private(set) var currentZoom: CGFloat = 1
     @Published private(set) var minZoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 5
@@ -76,6 +77,9 @@ final class CameraSession: NSObject, ObservableObject {
     private var bracketPhotos: [AVCapturePhoto] = []
     private var bracketTotal = 0
 
+    /// 会话未就绪时缓存的期望状态，就绪/中断恢复后 drain 回放（对标美摄 desired/applied）。
+    private var pendingControls = LatestValueControls()
+
     private struct CaptureRequest {
         var plan: CropPlan?
         var aspect: AspectRatio
@@ -96,6 +100,30 @@ final class CameraSession: NSObject, ObservableObject {
     override init() {
         super.init()
         permission = AVCaptureDevice.authorizationStatus(for: .video)
+
+        // 中断恢复：来电/切后台等导致 session 停，结束后回到运行态并回放期望状态。
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(sessionWasInterrupted),
+            name: .AVCaptureSessionWasInterrupted,
+            object: session)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(sessionInterruptionEnded),
+            name: .AVCaptureSessionInterruptionEnded,
+            object: session)
+    }
+
+    @objc private func sessionWasInterrupted() {
+        guard lifecycleState == .running else { return }
+        lifecycleState = .interrupted
+        DispatchQueue.main.async { self.isRunning = false }
+    }
+
+    @objc private func sessionInterruptionEnded() {
+        guard lifecycleState == .interrupted else { return }
+        lifecycleState = .configuring
+        configureAndRun()
     }
 
     deinit {
@@ -108,25 +136,41 @@ final class CameraSession: NSObject, ObservableObject {
 
     // MARK: - Lifecycle
 
+    /// 状态迁移（幂等，非法迁移静默忽略）。
+    private func transition(_ event: CameraLifecycle.Event) {
+        guard let next = CameraLifecycle.next(lifecycleState, event: event) else { return }
+        lifecycleState = next
+    }
+
     func start() {
+        guard lifecycleState == .idle || lifecycleState == .stopped else { return }
+        transition(.requestStart)
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             permission = .authorized
+            transition(.permissionGranted)
             configureAndRun()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.permission = AVCaptureDevice.authorizationStatus(for: .video)
-                    if granted { self.configureAndRun() }
+                    if granted {
+                        self.transition(.permissionGranted)
+                        self.configureAndRun()
+                    } else {
+                        self.transition(.permissionDenied)
+                    }
                 }
             }
         default:
             permission = AVCaptureDevice.authorizationStatus(for: .video)
+            transition(.permissionDenied)
         }
     }
 
     func stop() {
+        transition(.requestStop)
         hudTimer?.invalidate()
         hudTimer = nil
         sessionQueue.async { [weak self] in
@@ -143,7 +187,10 @@ final class CameraSession: NSObject, ObservableObject {
                 do {
                     try self.configure()
                 } catch {
-                    DispatchQueue.main.async { self.lastError = error.localizedDescription }
+                    DispatchQueue.main.async {
+                        self.transition(.configureFailed)
+                        self.lastError = error.localizedDescription
+                    }
                     return
                 }
             }
@@ -151,8 +198,10 @@ final class CameraSession: NSObject, ObservableObject {
                 self.session.startRunning()
             }
             DispatchQueue.main.async {
+                self.transition(.configureFinished)
                 self.isRunning = self.session.isRunning
                 self.startHUD()
+                self.applyPendingControls()
             }
         }
     }
@@ -243,9 +292,12 @@ final class CameraSession: NSObject, ObservableObject {
     }
 
     func setZoom(_ factor: CGFloat, animated: Bool) {
+        // 会话未就绪时缓存，就绪后回放（desired/applied 分离）。
+        pendingControls.setZoom(factor)
         sessionQueue.async { [weak self] in
             guard let self, let device = self.device else { return }
             let target = factor.clamped(to: device.minAvailableVideoZoomFactor...device.maxAvailableVideoZoomFactor)
+            self.pendingControls.clearZoom()
             do {
                 try device.lockForConfiguration()
                 if animated {
@@ -261,6 +313,7 @@ final class CameraSession: NSObject, ObservableObject {
     }
 
     func setExposureBias(_ bias: Float) {
+        pendingControls.setExposureBias(bias)
         sessionQueue.async { [weak self] in
             guard let self, let device = self.device else { return }
             do {
@@ -269,6 +322,23 @@ final class CameraSession: NSObject, ObservableObject {
                 device.unlockForConfiguration()
             } catch { }
         }
+    }
+
+    /// 会话就绪/中断恢复后，把缓存的最新期望值一次性回放。
+    private func applyPendingControls() {
+        let snapshot = pendingControls.drain()
+        guard let device else { return }
+        do {
+            try device.lockForConfiguration()
+            if let zoom = snapshot.zoom {
+                let target = zoom.clamped(to: device.minAvailableVideoZoomFactor...device.maxAvailableVideoZoomFactor)
+                device.videoZoomFactor = target
+            }
+            if let bias = snapshot.exposureBias {
+                device.setExposureTargetBias(bias, completionHandler: nil)
+            }
+            device.unlockForConfiguration()
+        } catch { }
     }
 
     func focus(at viewPoint: CGPoint, in geometry: PreviewGeometry) {

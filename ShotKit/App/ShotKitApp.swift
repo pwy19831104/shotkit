@@ -48,7 +48,8 @@ struct RootView: View {
         }
         director.onMomentCapture = { [weak director, weak camera] in
             guard let director, let camera else { return }
-            camera.capture(plan: director.autoFraming ? director.cropPlan : nil,
+            let plan = director.autoFraming && director.isAnalysisFresh ? director.cropPlan : nil
+            camera.capture(plan: plan,
                            aspect: director.aspect,
                            look: director.effectiveMode.look,
                            analysis: director.analysis,
