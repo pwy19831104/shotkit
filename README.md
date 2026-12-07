@@ -2,7 +2,7 @@
 
 打开即拍。App 实时识别主体（人脸 / 人体 / 显著区域 / 地平线），自动决定**景别、焦距、曝光倾向和裁切框**，快门后按大师构图裁切成片。
 
-当前是可运行的 v0（算法 v35），纯 SwiftUI + AVFoundation + Vision，无第三方依赖。算法清单与进度见 [docs/algorithm.md](docs/algorithm.md)。
+当前是可运行的 v0（算法 v36），纯 SwiftUI + AVFoundation + Vision，无第三方依赖。算法清单与进度见 [docs/algorithm.md](docs/algorithm.md)。
 
 ## 已实现
 
@@ -56,6 +56,9 @@
 | 机型分档 | DeviceProfile 三档策略表：变焦档/HDR 默认/采样率/连拍容量 |
 | 手动曝光锁保留 | ExposureLockPolicy：锁不被自动构图/模式切换覆盖 |
 | 微笑/睁眼瞬间 | ExpressionSignal 表情评分融入决定性瞬间（只加分不扣分） |
+| Pro 权益数据源 | ProEntitlements：付费墙/批量上限/库容量统一门控 |
+| LUT 解析管线 | CubeLUT：.cube 格式解析（3D/1D），接 CIColorCube |
+| App Intents 骨架 | 锁屏「拍照」快捷指令（OpenCameraIntent + 三组短语） |
 | 场景模式 | 自动 / 人像 / 风景 / 街拍 / 夜景，各自一套主体占比、画幅、曝光补偿、成片风格 |
 | 大师分 + 提示 | 构图/曝光/水平/锐度/贴边/关节裁切/画质损失综合评分；提示按严重度排序 |
 | 参数 HUD | 实时显示快门、ISO、光圈、EV |
