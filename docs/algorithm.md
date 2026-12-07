@@ -53,6 +53,9 @@
 | E12 | 能力位掩码 | Vision 请求全跑，无按场景裁剪 | ✅ v26 |
 | E14 | 人脸遮挡降级 | 遮脸时构图用残缺人脸框 | ✅ v26 |
 | E23 | 节流+跟踪门控 | BoxTracker 无决策接入点；检测节流与跟踪未联动 | ✅ v34 |
+| E24 | 机型分档 | 只有热状态自适应；无按机型镜头/性能策略 | ✅ v35 |
+| E25 | 手动曝光锁保留 | AE/AF 锁无「关自动构图仍保留」语义 | ✅ v35 |
+| E26 | 微笑/睁眼瞬间 | 决定性瞬间只有锐度峰值；无表情信号 | ✅ v35 |
 | E13 | 检测+跟踪混合 | 全量检测每帧跑；无帧间跟踪短帧框 | ✅ v33 |
 | E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 | E16 | 成片分享 | 拍完只能存相册，无分享闭环 | ✅ v27 |
@@ -154,12 +157,30 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v35）
+## 下一批（v36）
 
-1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时）+ README 验收清单（已含预期值）上真机验证 A1-E23。
+1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时）+ README 验收清单（已含预期值）上真机验证 A1-E26。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E24 机型分档 ✅
+
+- **DeviceProfile/DeviceClass**（`Core/DeviceProfile.swift`，P0-②）：uname 机型字符串 → 三档（入门 A11- / 标准 A12-A15 / 旗舰 A16+），每档策略表：变焦档位（单摄/双摄/三摄含 5x）、HDR 默认、分析采样率、连拍容量。未知机型（模拟器）回退标准档。
+- 真机接入：CameraSession 用 `DeviceProfile.profile(for: uname(...))` 初始化变焦档位与连拍容量；诊断页展示当前档。
+
+## E25 手动曝光锁保留 ✅
+
+- **ExposureLockPolicy**（`Core/ExposureLockPolicy.swift`，P0-④）：锁定后任何自动调整一律拒绝（即使自动构图开着）；开/关自动构图不清锁；只有显式解锁清除。
+- 真机接入：CameraScreen 在 AE/AF 锁状态变化时调 lockExposure/unlockExposure，自动构图曝光调整前查 autoAdjustmentAllowed。
+
+## E26 微笑/睁眼瞬间 ✅
+
+- **ExpressionSignal**（`Core/ExpressionSignal.swift`，P1-③）：嘴角地标 → 微笑评分（上唇相对嘴角连线高度比）；眼睑地标 → 睁眼评分（开度/眼宽）。
+- **MomentDetector** 扩展：`update` 增加 smile/eyeOpen 可选参数（默认 nil 向后兼容），表情融合「只加分不扣分」——中性 0.5 保持原质量，满分放大 1.3 倍（clamp 1.0），愁眉/闭眼不惩罚。
+- 真机接入：VNDetectFaceLandmarks 提取地标 → smileScore/eyeOpenScore → 传入 update。
+- 测试 156 → 178。
+
 
 ## E23 节流+跟踪门控 ✅
 
