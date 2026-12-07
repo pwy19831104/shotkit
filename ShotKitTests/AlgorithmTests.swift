@@ -1457,3 +1457,78 @@ final class MasterDirectorTests: XCTestCase {
         XCTAssertLessThan(compactArea, roomArea)
     }
 }
+
+// MARK: - v16 构图教学点评
+
+final class CompositionCoachTests: XCTestCase {
+    private let aspect: CGFloat = 1080.0 / 1920.0
+
+    func testGazeExplainsLeadRoomOnLookingSide() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.faceYaw = 0.4 // 看向右方 → 主体偏左 → 右侧留白
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: aspect)
+        let text = CompositionCoach.explain(analysis: analysis, plan: plan, mode: .portrait).joined()
+        XCTAssertTrue(text.contains("视线向右"))
+        XCTAssertTrue(text.contains("右侧留白"))
+        XCTAssertTrue(text.contains("景别"))
+    }
+
+    func testSymmetryExplainsCenter() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.salient = CGRect(x: 0.30, y: 0.40, width: 0.40, height: 0.30)
+        analysis.symmetry = 0.9
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .landscape,
+                                    aspect: .threeFour,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: aspect)
+        let text = CompositionCoach.explain(analysis: analysis, plan: plan, mode: .landscape).joined()
+        XCTAssertTrue(text.contains("对称"))
+    }
+
+    func testGroupExplainsMembersKept() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.faces = [
+            CGRect(x: 0.30, y: 0.30, width: 0.14, height: 0.18),
+            CGRect(x: 0.56, y: 0.29, width: 0.14, height: 0.18)
+        ]
+        analysis.face = analysis.faces[0]
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: aspect)
+        let text = CompositionCoach.explain(analysis: analysis, plan: plan, mode: .portrait).joined()
+        XCTAssertTrue(text.contains("合影"))
+    }
+
+    func testHeadroomExplained() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.38, y: 0.28, width: 0.24, height: 0.22)
+        analysis.brightness = 0.5
+
+        let plan = CropPlanner.plan(analysis: analysis,
+                                    mode: .portrait,
+                                    aspect: .fourFive,
+                                    visible: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                    analysisAspect: aspect)
+        let text = CompositionCoach.explain(analysis: analysis, plan: plan, mode: .portrait).joined()
+        XCTAssertTrue(text.contains("头部留白"))
+        XCTAssertTrue(text.contains("成片用原画面"))
+    }
+}

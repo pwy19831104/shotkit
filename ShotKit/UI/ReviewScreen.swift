@@ -50,6 +50,16 @@ struct ReviewScreen: View {
                     selected = variant
                 }
 
+                // 大师点评：为什么这样裁
+                if !coachText.isEmpty {
+                    Text(coachText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                        .transition(.opacity)
+                }
+
                 HStack(spacing: 16) {
                     Button(action: saveSelected) {
                         Text(saveTitle)
@@ -86,6 +96,15 @@ struct ReviewScreen: View {
             return "已保存"
         }
         return selected == .safety ? "再次保存「\(selected.title)」" : "保存「\(selected.title)」"
+    }
+
+    private var coachText: String {
+        let plan = VariantRendering.plan(for: context, variant: selected)
+        return CompositionCoach.explain(analysis: photo.context.analysis,
+                                        plan: plan,
+                                        mode: photo.context.mode)
+            .prefix(2)
+            .joined(separator: " · ")
     }
 
     private func renderVariants() {

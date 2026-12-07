@@ -176,6 +176,12 @@ struct BatchEditorScreen: View {
                 DispatchQueue.main.async {
                     if success {
                         savedCount = targets.count
+                        // 非破坏编辑闭环：批量成片原图也入作品库，随时重构图。
+                        for result in results where result.rendered != nil {
+                            CompositionLibrary.shared.add(image: result.original,
+                                                          aspect: .fourFive,
+                                                          look: .natural)
+                        }
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }
                 }

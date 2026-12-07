@@ -54,6 +54,15 @@ struct PhotoEditorScreen: View {
                         selected = variant
                     }
 
+                    // 大师点评：为什么这样裁
+                    if !coachText.isEmpty {
+                        Text(coachText)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                    }
+
                     HStack(spacing: 16) {
                         Button(action: saveSelected) {
                             Text(saveTitle)
@@ -142,6 +151,22 @@ struct PhotoEditorScreen: View {
             return "已保存"
         }
         return selected == .safety ? "保存原图" : "保存「\(selected.title)」"
+    }
+
+    private var coachText: String {
+        guard let storedAnalysis else { return "" }
+        let context = VariantRendering.Context(analysis: storedAnalysis,
+                                               mode: storedMode,
+                                               aspect: storedMode.aspect,
+                                               look: look,
+                                               analysisAspect: storedAnalysis.imageAspect,
+                                               visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let plan = VariantRendering.plan(for: context, variant: selected)
+        return CompositionCoach.explain(analysis: storedAnalysis,
+                                        plan: plan,
+                                        mode: storedMode)
+            .prefix(2)
+            .joined(separator: " · ")
     }
 
     private func analyze() {
