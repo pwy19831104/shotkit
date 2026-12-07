@@ -145,12 +145,17 @@ struct PhotoEditorScreen: View {
                         look = preset
                         rebuildContextAndRender()
                     } label: {
-                        Text(preset.title)
-                            .font(.system(size: 12, weight: look == preset ? .bold : .medium))
-                            .foregroundStyle(look == preset ? Color.black : Color.white.opacity(0.8))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
-                            .background(look == preset ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
+                        VStack(spacing: 2) {
+                            Text(preset.title)
+                                .font(.system(size: 12, weight: look == preset ? .bold : .medium))
+                            Text(preset.subtitle)
+                                .font(.system(size: 9))
+                                .opacity(0.6)
+                        }
+                        .foregroundStyle(look == preset ? Color.black : Color.white.opacity(0.8))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(look == preset ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
