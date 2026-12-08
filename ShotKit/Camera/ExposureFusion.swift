@@ -1,5 +1,7 @@
+import CoreGraphics
 import CoreImage
 import Vision
+import simd
 
 /// 多帧曝光融合。
 /// -1EV（保高光）、0EV（基准）、+1EV（保阴影）三张连拍，
@@ -63,8 +65,23 @@ enum ExposureFusion {
         return pass2.cropped(to: extent)
     }
 
-    /// Vision 平移配准。CI 坐标原点在左下、Vision 在左上，y 平移取反。
+    /// Vision 配准（v69 升级）：单应估计 → 刚度门控 → 相似变换（平移+旋转）。
+    /// 手持连拍带小旋转，纯平移配准会留旋转鬼影；门控不过回退平移配准。
     static func align(_ image: CIImage, to reference: CIImage) -> CIImage {
+        let handler = VNImageRequestHandler(ciImage: image, options: [:])
+        let homoRequest = VNHomographicImageRegistrationRequest(targetedCIImage: reference, options: [:])
+        if (try? handler.perform([homoRequest])) != nil,
+           let warp = homoRequest.results?.first?.warpTransform,
+           let rigid = rigidTransform(fromHomography: warp,
+                                      imageHeight: image.extent.height,
+                                      maxTranslation: 0.02 * max(image.extent.width, 1)) {
+            return image.transformed(by: rigid)
+        }
+        return translate(image, to: reference)
+    }
+
+    /// 平移配准回退。CI 坐标原点在左下、Vision 在左上，y 平移取反。
+    private static func translate(_ image: CIImage, to reference: CIImage) -> CIImage {
         let request = VNTranslationalImageRegistrationRequest(targetedCIImage: reference, options: [:])
         let handler = VNImageRequestHandler(ciImage: image, options: [:])
         do {
@@ -77,6 +94,36 @@ enum ExposureFusion {
             // 配准失败就原图硬混，连拍间隔极短，误差通常可接受。
         }
         return image
+    }
+
+    /// v69：单应矩阵 → 刚体相似变换（平移+旋转），带合理性门控。
+    /// 拒绝透视分量/尺度漂移/剪切/大角度/大平移——宁可回退平移也不输出扭曲融合。
+    /// 坐标系：Vision 左上原点 → CI 左下原点，用 F∘T∘F 共轭（旋转轴心正确）。
+    static func rigidTransform(fromHomography m: matrix_float3x3,
+                               imageHeight: CGFloat,
+                               maxAngleDegrees: CGFloat = 5,
+                               maxTranslation: CGFloat) -> CGAffineTransform? {
+        let a = CGFloat(m.columns.0.x), b = CGFloat(m.columns.0.y)
+        let c = CGFloat(m.columns.1.x), d = CGFloat(m.columns.1.y)
+        let tx = CGFloat(m.columns.2.x), ty = CGFloat(m.columns.2.y)
+        let p = CGFloat(m.columns.0.z), q = CGFloat(m.columns.1.z)
+
+        // 透视分量必须≈ 0（手持连拍无透视变化）
+        guard abs(p) < 0.0005, abs(q) < 0.0005 else { return nil }
+        // 尺度≈ 1
+        let scaleX = hypot(a, b), scaleY = hypot(c, d)
+        guard (0.95...1.05).contains(scaleX), (0.95...1.05).contains(scaleY) else { return nil }
+        // 列近似正交（无剪切）
+        guard abs(a * c + b * d) < 0.05 else { return nil }
+        // 旋转角上限
+        let angle = atan2(b, a)
+        guard abs(angle) <= maxAngleDegrees * .pi / 180 else { return nil }
+        // 平移上限（像素）
+        guard hypot(tx, ty) <= maxTranslation else { return nil }
+
+        let vision = CGAffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
+        let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: imageHeight)
+        return flip.concatenating(vision).concatenating(flip)
     }
 
     // MARK: - Filters
