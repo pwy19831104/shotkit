@@ -100,6 +100,7 @@
 | E68 | 亮房间 48MP 路由 | shadowClipping<0.15 误判亮房间+黑钢琴为需降噪→12MP→偏软 | ✅ v75 |
 | E69 | 横屏 UI 支持 | App 锁竖屏+预览固定 90°，横拍提示仍竖拍排列 | ✅ v76 |
 | E70 | 距离提示卡死+裁切框半暗 | 距离提示用裁切后 fill 被自动构图归一→卡死；框外压暗过重 | ✅ v77 |
+| E71 | Code review bug 修复 | Lanczos 强解包；bracket 状态三队列数据竞争 | ✅ v78 |
 | E13 | 检测+跟踪混合 | 全量检测每帧跑；无帧间跟踪短帧框 | ✅ v33 |
 | E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 | E16 | 成片分享 | 拍完只能存相册，无分享闭环 | ✅ v27 |
@@ -201,12 +202,21 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v78）
+## 下一批（v79）
 
-1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时 + 机型档位/策略表 + 最近拍摄指标）+ README 验收清单（已含预期值）上真机验证 A1-E70。
+1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时 + 机型档位/策略表 + 最近拍摄指标）+ README 验收清单（已含预期值）上真机验证 A1-E71。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E71 Code review bug 修复 ✅
+
+全面 code review（78 个 Swift 文件）。代码整体防御化良好：数组访问均有守卫、除法均为常量、无 main.sync 死锁、26 处 weak self 捕获。确认并修复两个真实 bug：
+
+1. **Lanczos 强解包**：`PhotoProcessor` 的 `CIFilter(name: "CILanczosScaleTransform")!` → guard let（全项目唯一不一致的强解包；CameraPreview 的 `as!` 有 layerClass 保证，安全）。
+2. **bracket 数据竞争**：`bracketPhotos/bracketTotal/pendingRequest` 被 sessionQueue（beginCapture）+ photo 回调队列（didFinishProcessingPhoto）+ main（看门狗）三处无同步访问 → 统一串行到 sessionQueue（photo 回调包 sessionQueue.async，看门狗复位 dispatch 到 sessionQueue）。
+- 345 测试全绿。
+
 
 ## E70 距离提示卡死 + 裁切框半暗 ✅
 

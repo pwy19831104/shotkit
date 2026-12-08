@@ -99,8 +99,7 @@ enum PhotoProcessor {
         let currentMin = min(ciImage.extent.width, ciImage.extent.height)
         if currentMin > 0 {
             let upscale = min(2800.0 / currentMin, 2.0)
-            if upscale > 1.01 {
-                let lanczos = CIFilter(name: "CILanczosScaleTransform")!
+            if upscale > 1.01, let lanczos = CIFilter(name: "CILanczosScaleTransform") {
                 lanczos.setValue(ciImage, forKey: kCIInputImageKey)
                 lanczos.setValue(upscale, forKey: kCIInputScaleKey)
                 lanczos.setValue(1.0, forKey: "inputAspectRatio")

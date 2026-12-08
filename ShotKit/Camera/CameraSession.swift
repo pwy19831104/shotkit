@@ -747,9 +747,13 @@ final class CameraSession: NSObject, ObservableObject {
         captureWatchdog = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false) { [weak self] _ in
             guard let self, self.isCapturing else { return }
             self.isCapturing = false
-            self.bracketTotal = 0
-            self.bracketPhotos = []
             self.lastError = "拍摄超时，请重试"
+            // v78：bracket 状态统一在 sessionQueue 复位，防与 photo 回调数据竞争。
+            self.sessionQueue.async {
+                self.bracketTotal = 0
+                self.bracketPhotos = []
+                self.pendingRequest = nil
+            }
         }
     }
 
@@ -964,48 +968,52 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishProcessingPhoto photo: AVCapturePhoto,
                      error: Error?) {
-        // 三连拍路径：按顺序收集 dark / mid / bright。
-        if bracketTotal > 0 {
-            if let error {
-                bracketPhotos = []
-                bracketTotal = 0
-                pendingRequest = nil
-                DispatchQueue.main.async {
-                    self.isCapturing = false
-                    self.lastError = "连拍失败：\(error.localizedDescription)"
+        // v78：bracket 状态全部在 sessionQueue 串行访问，防与 beginCapture/看门狗数据竞争。
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            // 三连拍路径：按顺序收集 dark / mid / bright。
+            if self.bracketTotal > 0 {
+                if let error {
+                    self.bracketPhotos = []
+                    self.bracketTotal = 0
+                    self.pendingRequest = nil
+                    DispatchQueue.main.async {
+                        self.isCapturing = false
+                        self.lastError = "连拍失败：\(error.localizedDescription)"
+                    }
+                    return
+                }
+                self.bracketPhotos.append(photo)
+                if self.bracketPhotos.count >= self.bracketTotal {
+                    let photos = self.bracketPhotos
+                    let request = self.pendingRequest
+                    self.bracketPhotos = []
+                    self.bracketTotal = 0
+                    self.pendingRequest = nil
+                    self.finishBracket(photos, request: request)
                 }
                 return
             }
-            bracketPhotos.append(photo)
-            if bracketPhotos.count >= bracketTotal {
-                let photos = bracketPhotos
-                let request = pendingRequest
-                bracketPhotos = []
-                bracketTotal = 0
-                pendingRequest = nil
-                finishBracket(photos, request: request)
-            }
-            return
-        }
 
-        let request = pendingRequest
-        pendingRequest = nil
+            let request = self.pendingRequest
+            self.pendingRequest = nil
 
-        if let error {
-            DispatchQueue.main.async {
-                self.isCapturing = false
-                self.lastError = "拍摄失败：\(error.localizedDescription)"
+            if let error {
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "拍摄失败：\(error.localizedDescription)"
+                }
+                return
             }
-            return
-        }
-        guard let data = photo.fileDataRepresentation(), let image = UIImage(data: data) else {
-            DispatchQueue.main.async {
-                self.isCapturing = false
-                self.lastError = "找不到照片数据"
+            guard let data = photo.fileDataRepresentation(), let image = UIImage(data: data) else {
+                DispatchQueue.main.async {
+                    self.isCapturing = false
+                    self.lastError = "找不到照片数据"
+                }
+                return
             }
-            return
+            self.finishCapture(image, fusion: nil, request: request, originalData: data)
         }
-        finishCapture(image, fusion: nil, request: request, originalData: data)
     }
 
     private func finishBracket(_ photos: [AVCapturePhoto], request: CaptureRequest?) {
