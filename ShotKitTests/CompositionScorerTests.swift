@@ -124,4 +124,35 @@ final class CompositionScorerTests: XCTestCase {
         XCTAssertEqual(scored.score, 1)
         XCTAssertTrue(scored.reasons.isEmpty)
     }
+
+    func testHorizonPrefersThirdPosition() {
+        // v54：地平线在裁切框内落 0.36 位置的候选分 > 居中候选
+        var analysis = FrameAnalysis()
+        analysis.salient = CGRect(x: 0.4, y: 0.2, width: 0.2, height: 0.25)
+        analysis.horizonRow = 0.36
+        let onThird = CompositionScorer.evaluate(rect: CGRect(x: 0.2, y: 0.0, width: 0.6, height: 1.0),
+                                                 subject: analysis.salient!, face: nil, yaw: nil,
+                                                 symmetry: nil, leadingLine: nil,
+                                                 horizonRow: 0.36, visible: visible)
+        let centered = CompositionScorer.evaluate(rect: CGRect(x: 0.2, y: -0.14, width: 0.6, height: 1.0),
+                                                  subject: analysis.salient!, face: nil, yaw: nil,
+                                                  symmetry: nil, leadingLine: nil,
+                                                  horizonRow: 0.36, visible: visible)
+        XCTAssertGreaterThan(onThird.score, centered.score)
+        XCTAssertTrue(onThird.reasons.contains { $0.contains("地平线") })
+    }
+
+    func testMomentStabilitySuppressesShakyFrames() {
+        // v54：手抖（stability 0）时瞬间质量打 6 折，抑制误触发
+        var detector = MomentDetector()
+        detector.threshold = 0.9
+        let steady = detector.update(faceQuality: 0.9, sharpness: 1.0,
+                                     stability: 1.0, now: 10)
+        detector.reset()
+        let shaky = detector.update(faceQuality: 0.9, sharpness: 1.0,
+                                    stability: 0.0, now: 10)
+        XCTAssertEqual(shaky.quality, 0.54, accuracy: 0.01)  // 0.9 × 0.6
+        XCTAssertGreaterThan(steady.quality, shaky.quality)
+        XCTAssertFalse(shaky.isPeak, "手抖时不触发决定性瞬间")
+    }
 }

@@ -12,11 +12,12 @@ struct ScoredComposition: Equatable {
 
 enum CompositionScorer {
     struct Weights: Equatable {
-        var gazeLeadRoom: CGFloat = 0.25
-        var symmetry: CGFloat = 0.20
-        var ruleOfThirds: CGFloat = 0.15
-        var headroom: CGFloat = 0.15
-        var leadingLine: CGFloat = 0.15
+        var gazeLeadRoom: CGFloat = 0.22
+        var symmetry: CGFloat = 0.18
+        var ruleOfThirds: CGFloat = 0.12
+        var headroom: CGFloat = 0.13
+        var leadingLine: CGFloat = 0.12
+        var horizon: CGFloat = 0.13
         var cropLoss: CGFloat = 0.10
     }
 
@@ -27,6 +28,7 @@ enum CompositionScorer {
                          yaw: CGFloat?,
                          symmetry: CGFloat?,
                          leadingLine: LeadingLine?,
+                         horizonRow: CGFloat? = nil,
                          visible: CGRect,
                          weights: Weights = Weights()) -> (score: CGFloat, reasons: [String]) {
         var total: CGFloat = 0
@@ -84,7 +86,18 @@ enum CompositionScorer {
             }
         }
 
-        // 6. 裁切损失：保留画面面积越大越好（放大越少）
+        // 6. 地平线三分：地平线在裁切框内落 0.36/0.62（v54 补入评分制）
+        if let horizonRow, rect.height > 0 {
+            let relative = (horizonRow - rect.minY) / rect.height
+            let ideal = min(abs(relative - 0.36), abs(relative - 0.62))
+            let horizonScore = max(1 - ideal / 0.15, 0)
+            total += horizonScore * weights.horizon
+            if horizonScore > 0.8 {
+                reasons.append(relative < 0.5 ? "地平线落上三分" : "地平线落下三分")
+            }
+        }
+
+        // 7. 裁切损失：保留画面面积越大越好（放大越少）
         let areaRatio = visible.width * visible.height > 0
             ? (rect.width * rect.height) / (visible.width * visible.height) : 0
         total += min(areaRatio / 0.6, 1) * weights.cropLoss

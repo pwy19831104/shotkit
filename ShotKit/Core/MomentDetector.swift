@@ -30,6 +30,7 @@ struct MomentDetector {
                          sharpness: CGFloat,
                          smile: CGFloat? = nil,
                          eyeOpen: CGFloat? = nil,
+                         stability: CGFloat = 1.0,
                          now: TimeInterval) -> MomentState {
         // 质量 = min(脸质量, 锐度)：两项都好才算好瞬间。
         // 没人脸时锐度权重打折，避免纯风景频繁触发。
@@ -38,6 +39,8 @@ struct MomentDetector {
         if smile != nil || eyeOpen != nil {
             quality = ExpressionSignal.blended(base: quality, smile: smile, eyeOpen: eyeOpen)
         }
+        // v54：手抖抑制——低稳定度打折瞬间质量（模糊瞬间不触发）。
+        quality *= 0.6 + 0.4 * min(max(stability, 0), 1)
 
         samples.removeAll { now - $0.time > window }
         samples.append((now, quality))

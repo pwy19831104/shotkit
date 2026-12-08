@@ -244,27 +244,36 @@ enum CropPlanner {
         for fill in fills {
             let size = CGSize(width: base.rect.width * fill, height: base.rect.height * fill)
             guard size.width <= visible.width, size.height <= visible.height else { continue }
+            // v54：垂直候选——默认位置 + 地平线三分锚点（0.36/0.62）
+            var originYs: [CGFloat] = [base.rect.minY]
+            if let horizonRow = analysis.horizonRow {
+                originYs.append(horizonRow - 0.36 * size.height)
+                originYs.append(horizonRow - 0.62 * size.height)
+            }
             for anchor in anchors {
                 var originX = subject.midX - anchor * size.width
                 originX = min(max(originX, visible.minX), visible.maxX - size.width)
-                var originY = base.rect.minY
-                originY = min(max(originY, visible.minY), visible.maxY - size.height)
-                let rect = CGRect(x: originX, y: originY, width: size.width, height: size.height)
-                guard visible.contains(rect) else { continue }
+                for originYBase in originYs {
+                    var originY = originYBase
+                    originY = min(max(originY, visible.minY), visible.maxY - size.height)
+                    let rect = CGRect(x: originX, y: originY, width: size.width, height: size.height)
+                    guard visible.contains(rect) else { continue }
 
-                let evaluation = CompositionScorer.evaluate(rect: rect,
-                                                            subject: subject,
-                                                            face: analysis.face,
-                                                            yaw: analysis.faceYaw,
-                                                            symmetry: analysis.symmetry,
-                                                            leadingLine: analysis.leadingLine,
-                                                            visible: visible)
-                if best == nil || evaluation.score > best!.score {
-                    var candidate = base
-                    candidate.rect = rect
-                    best = ScoredComposition(plan: candidate,
-                                             score: evaluation.score,
-                                             reasons: evaluation.reasons)
+                    let evaluation = CompositionScorer.evaluate(rect: rect,
+                                                                subject: subject,
+                                                                face: analysis.face,
+                                                                yaw: analysis.faceYaw,
+                                                                symmetry: analysis.symmetry,
+                                                                leadingLine: analysis.leadingLine,
+                                                                horizonRow: analysis.horizonRow,
+                                                                visible: visible)
+                    if best == nil || evaluation.score > best!.score {
+                        var candidate = base
+                        candidate.rect = rect
+                        best = ScoredComposition(plan: candidate,
+                                                 score: evaluation.score,
+                                                 reasons: evaluation.reasons)
+                    }
                 }
             }
         }
