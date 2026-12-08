@@ -85,6 +85,6 @@ final class ExpressionSignalTests: XCTestCase {
         // 不传表情参数 → 行为与 v34 一致
         var detector = MomentDetector()
         let quality = detector.update(faceQuality: 0.8, sharpness: 0.7, now: 5).quality
-        XCTAssertEqual(quality, 0.7, accuracy: 0.001)  // min(0.8, 0.7)，无表情融合
+        XCTAssertEqual(quality, 0.76, accuracy: 0.001)  // 0.8×0.6+0.7×0.4，无表情融合
     }
 }

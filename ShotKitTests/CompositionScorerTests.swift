@@ -151,7 +151,7 @@ final class CompositionScorerTests: XCTestCase {
         detector.reset()
         let shaky = detector.update(faceQuality: 0.9, sharpness: 1.0,
                                     stability: 0.0, now: 10)
-        XCTAssertEqual(shaky.quality, 0.54, accuracy: 0.01)  // 0.9 × 0.6
+        XCTAssertEqual(shaky.quality, 0.564, accuracy: 0.01)  // (0.9×0.6+1.0×0.4)×0.6
         XCTAssertGreaterThan(steady.quality, shaky.quality)
         XCTAssertFalse(shaky.isPeak, "手抖时不触发决定性瞬间")
     }

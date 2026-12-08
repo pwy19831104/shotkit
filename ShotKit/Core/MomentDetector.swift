@@ -14,7 +14,8 @@ struct MomentState: Equatable {
 
 struct MomentDetector {
     var window: TimeInterval = 1.5
-    var threshold: CGFloat = 0.72
+    /// v57：阈值 0.72 → 0.58（真实场景可达；min 组合太苛刻导致「自动抓拍没反应」）。
+    var threshold: CGFloat = 0.58
     var captureCooldown: TimeInterval = 2.5
     var autoCaptureEnabled = false
 
@@ -32,9 +33,10 @@ struct MomentDetector {
                          eyeOpen: CGFloat? = nil,
                          stability: CGFloat = 1.0,
                          now: TimeInterval) -> MomentState {
-        // 质量 = min(脸质量, 锐度)：两项都好才算好瞬间。
+        // 质量 = 人脸 × 0.6 + 锐度 × 0.4（v57：min 组合太苛刻，改为加权——
+        // 人脸质量重要但锐度不必同等严苛，否则真实场景几乎不触发）。
         // 没人脸时锐度权重打折，避免纯风景频繁触发。
-        var quality: CGFloat = faceQuality.map { min($0, sharpness) } ?? sharpness * 0.6
+        var quality: CGFloat = faceQuality.map { $0 * 0.6 + sharpness * 0.4 } ?? sharpness * 0.6
         // 表情信号（若有）：微笑/睁眼提升决定性瞬间权重。
         if smile != nil || eyeOpen != nil {
             quality = ExpressionSignal.blended(base: quality, smile: smile, eyeOpen: eyeOpen)

@@ -825,7 +825,7 @@ final class MomentDetectorTests: XCTestCase {
         let peak = detector.update(faceQuality: 0.95, sharpness: 0.9, now: start + 0.4)
         let falling = detector.update(faceQuality: 0.6, sharpness: 0.6, now: start + 0.6)
 
-        XCTAssertFalse(rising.isPeak) // 还没到窗口顶（0.7 < 0.95？其实是中间态）
+        XCTAssertTrue(rising.isPeak) // v57：加权质量 0.7 已超新阈值 0.58，上升期也达标
         XCTAssertTrue(peak.isPeak)
         XCTAssertFalse(falling.isPeak)
     }

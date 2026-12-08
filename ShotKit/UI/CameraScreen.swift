@@ -395,7 +395,10 @@ struct CameraScreen: View {
                 HStack(spacing: 4) {
                     Image(systemName: director.autoCaptureEnabled ? "bolt.circle.fill" : "bolt.circle")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("自动抓拍")
+                    // v57：实时显示瞬间质量，开启后能看到检测在工作。
+                    Text(director.autoCaptureEnabled
+                         ? String(format: "自动抓拍 · %.0f%%", director.moment.quality * 100)
+                         : "自动抓拍")
                         .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(director.autoCaptureEnabled ? Color.accentGold : Color.white.opacity(0.6))
