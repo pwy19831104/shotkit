@@ -21,14 +21,9 @@ enum ExposureFusion {
 
     /// 是否需要三连拍：夜景暗部重或高光有裁切；普通模式要大光比（高光+阴影都超阈值）。
     static func shouldBracket(_ analysis: FrameAnalysis?, mode: SceneMode) -> Bool {
-        guard let analysis else { return false }
-        switch mode {
-        case .night:
-            return analysis.shadowClipping > 0.25 || analysis.highlightClipping > 0.03
-        default:
-            // v47 放宽：室内大光比也走三连拍融合（多帧降噪，对标原相机 SmartHDR 的清晰度）。
-            return analysis.highlightClipping > 0.02 && analysis.shadowClipping > 0.15
-        }
+        // v49：始终多帧合成（对标原相机 SmartHDR 恒开多帧降噪）。
+        // 热状态降级门控在 MasterDirector.shouldUseBracket（serious/critical 关闭保快门）。
+        analysis != nil
     }
 
     /// 全流程：配准 + 融合。

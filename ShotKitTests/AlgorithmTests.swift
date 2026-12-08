@@ -160,15 +160,16 @@ final class ExposureFusionTests: XCTestCase {
         highDR.shadowClipping = 0.40
         XCTAssertTrue(ExposureFusion.shouldBracket(highDR, mode: .street))
 
+        // v49：始终多帧合成——低光比场景也触发（热状态门控在 shouldUseBracket）
         var shadowsOnly = FrameAnalysis()
         shadowsOnly.highlightClipping = 0.02
         shadowsOnly.shadowClipping = 0.50
-        XCTAssertFalse(ExposureFusion.shouldBracket(shadowsOnly, mode: .street))
+        XCTAssertTrue(ExposureFusion.shouldBracket(shadowsOnly, mode: .street))
 
         var highlightsOnly = FrameAnalysis()
         highlightsOnly.highlightClipping = 0.20
         highlightsOnly.shadowClipping = 0.10
-        XCTAssertFalse(ExposureFusion.shouldBracket(highlightsOnly, mode: .street))
+        XCTAssertTrue(ExposureFusion.shouldBracket(highlightsOnly, mode: .street))
 
         var night = FrameAnalysis()
         night.highlightClipping = 0.0
