@@ -23,7 +23,7 @@ struct OverlayCanvas: View {
             if plan != nil {
                 var dim = Path(full)
                 dim.addRect(crop)
-                context.fill(dim, with: .color(.black.opacity(0.42)), style: FillStyle(eoFill: true))
+                context.fill(dim, with: .color(.black.opacity(0.25)), style: FillStyle(eoFill: true))
             }
 
             // 三分线

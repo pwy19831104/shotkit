@@ -78,8 +78,12 @@ enum CompositionRules {
                 if offset > 0.12 { issues.append((1, "对称场景，往中间站一点")) }
             }
 
-            if fill > target * 1.45 { issues.append((3, "后退半步，主体太满了")) }
-            if fill < target * 0.62 { issues.append((2, "靠近一点，主体会更突出")) }
+            // v77：距离提示只在裁切被钳制（自动构图无法补偿）时触发——
+            // 否则自动裁切/变焦会把 fill 归一到 target，用户后退/前进被补偿→提示卡死（真机反馈）。
+            let cropAtMax = crop.height >= visible.height * 0.97
+            let cropAtMin = crop.height <= visible.height * 0.55
+            if fill > target * 1.45 && cropAtMax { issues.append((3, "后退半步，主体太满了")) }
+            if fill < target * 0.62 && cropAtMin { issues.append((2, "靠近一点，主体会更突出")) }
             if headroom < 0.02 { issues.append((3, "头顶快出画了，抬高手机")) }
 
             // 合影铁律：不能切掉任何一位成员。

@@ -109,3 +109,24 @@ final class BrightRoomDarkFurnitureTests: XCTestCase {
             brightness: 0.6, shadowClipping: 0.3, highlightClipping: 0.15))
     }
 }
+
+/// v77：距离提示只在裁切被钳制时触发（自动构图可补偿时不提示，防卡死）。
+final class DistanceHintClampTests: XCTestCase {
+
+    func testStepBackOnlyWhenCropClamped() {
+        var analysis = FrameAnalysis()
+        analysis.face = CGRect(x: 0.3, y: 0.2, width: 0.4, height: 0.6)
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+        // 裁切到顶（height 1.0）+ 主体占 60% > target×1.45 → 提示后退
+        var plan = CropPlan(rect: CGRect(x: 0, y: 0, width: 0.8, height: 1.0),
+                            shotSize: .fullShot, confidence: 0.8, subjectIsFace: true)
+        let clamped = CompositionRules.evaluate(analysis: analysis, plan: plan,
+                                                mode: .portrait, visible: visible)
+        XCTAssertTrue(clamped.hints.contains { $0.contains("后退") })
+        // 裁切未到顶（height 0.6，自动构图可补偿）→ 不提示后退
+        plan.rect = CGRect(x: 0, y: 0, width: 0.8, height: 0.6)
+        let free = CompositionRules.evaluate(analysis: analysis, plan: plan,
+                                             mode: .portrait, visible: visible)
+        XCTAssertFalse(free.hints.contains { $0.contains("后退") })
+    }
+}
