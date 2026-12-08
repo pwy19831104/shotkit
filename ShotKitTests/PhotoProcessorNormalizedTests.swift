@@ -58,6 +58,19 @@ final class PhotoProcessorNormalizedTests: XCTestCase {
         XCTAssertEqual(normalized.size.height, 300)
     }
 
+    func testNormalizedOutputMatchesUIKitDisplaySize() {
+        // v44 核心：输出尺寸 = UIKit 转正显示尺寸（image.size），
+        // 不依赖 cgImage 物理像素方向——真机 HEIC 解码可能给已转正竖像素。
+        let cgImage = makeCGImage(width: 400, height: 300)
+        let portrait = UIImage(cgImage: cgImage, scale: 1, orientation: .right)
+        XCTAssertEqual(portrait.size.width, 300, "UIImage.size 已按 EXIF 转正")
+        XCTAssertEqual(portrait.size.height, 400)
+        let normalized = PhotoProcessor.normalized(portrait)
+        XCTAssertEqual(normalized.size.width, 300)
+        XCTAssertEqual(normalized.size.height, 400)
+        XCTAssertEqual(normalized.imageOrientation, .up)
+    }
+
     func testRenderPortraitImageIsNotStretched() {
         // 端到端：竖拍照片（横 CGImage + .right）render 后成片宽高比 < 1（竖）
         // 修复前：normalized 画布 400×300 横向拉伸 → 成片接近横图
