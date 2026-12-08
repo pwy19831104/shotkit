@@ -61,3 +61,26 @@ final class CameraPolicyRotationTests: XCTestCase {
         XCTAssertEqual(aspect, 16.0 / 9.0, accuracy: 0.001)
     }
 }
+
+/// 48MP 输出筛选验证（v56）：从支持尺寸选最大高分辨率档。
+final class HighResSelectionTests: XCTestCase {
+
+    func testPicksLargestAboveThreshold() {
+        let dims = [CMVideoDimensions(width: 4032, height: 3024),
+                    CMVideoDimensions(width: 8064, height: 6048),
+                    CMVideoDimensions(width: 5712, height: 4284)]
+        let picked = CameraSession.highestResolution(among: dims)
+        XCTAssertEqual(picked?.width, 8064)
+        XCTAssertEqual(picked?.height, 6048)
+    }
+
+    func testNoHighResReturnsNil() {
+        let dims = [CMVideoDimensions(width: 4032, height: 3024),
+                    CMVideoDimensions(width: 3840, height: 2160)]
+        XCTAssertNil(CameraSession.highestResolution(among: dims))
+    }
+
+    func testEmptyReturnsNil() {
+        XCTAssertNil(CameraSession.highestResolution(among: []))
+    }
+}

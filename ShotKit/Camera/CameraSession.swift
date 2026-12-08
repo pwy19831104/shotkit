@@ -568,6 +568,25 @@ final class CameraSession: NSObject, ObservableObject {
         }
     }
 
+    /// v56：48MP 输出——从支持尺寸里选最大高分辨率档（≥6000px，15/16 Pro 主摄 8064×6048）。
+    static func highestResolution(among dimensions: [CMVideoDimensions]) -> CMVideoDimensions? {
+        dimensions
+            .filter { $0.width >= 6000 }
+            .max { $0.width < $1.width }
+    }
+
+    /// v56：高分辨率拍摄设置（设备不支持时回退默认 12MP）。
+    private func makeHighResSettings() -> AVCapturePhotoSettings {
+        let settings = AVCapturePhotoSettings()
+        settings.photoQualityPrioritization = .quality
+        // 支持尺寸来自设备当前格式（iOS 16+），非 photoOutput。
+        let supported = device?.activeFormat.supportedMaxPhotoDimensions ?? []
+        if let hiRes = Self.highestResolution(among: supported) {
+            settings.maxPhotoDimensions = hiRes
+        }
+        return settings
+    }
+
     /// 机型标识符：模拟器读环境变量，真机读 uname。
     static func modelIdentifier() -> String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"],
@@ -711,8 +730,7 @@ final class CameraSession: NSObject, ObservableObject {
                 self.bracketTotal = 3
                 self.photoOutput.capturePhoto(with: settings, delegate: self)
             } else {
-                let settings = AVCapturePhotoSettings()
-                settings.photoQualityPrioritization = .quality
+                let settings = makeHighResSettings()
                 settings.flashMode = self.hasFlash || self.hasTorch ? self.flashMode : .off
                 self.photoOutput.capturePhoto(with: settings, delegate: self)
             }
