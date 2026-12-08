@@ -196,7 +196,8 @@ enum PhotoProcessor {
         let luma = averageLuma(of: image)
         let sharpen = AdaptiveSharpness.intensity(forLuma: luma)
         // v63：低对比增强（专家二轮 P0-3）——雾灰场景提升通透度。
-        let lowContrast = (analysis?.contrast ?? 0.2) < 0.15
+        // v72：亮场景（luma≥0.6）不 boost 对比度——避免把已亮画面推爆（真机图2）。
+        let lowContrast = (analysis?.contrast ?? 0.2) < 0.15 && luma < 0.6
 
         var output = image
         switch look {

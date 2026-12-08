@@ -30,14 +30,16 @@ enum ToneMapping {
         default: shadowAmount = 0.55          // 暗部多：强提（夜景/逆光）
         }
 
+        // v72 修复语义反转：inputHighlightAmount 越小越压高光（1.0=不动，0=最强恢复）。
+        // 旧代码高光越爆越设 1.0（不恢复）→ 整墙吹爆（真机图2）。
         let highlightAmount: CGFloat
         if isHighDynamicRange {
-            highlightAmount = 0.5             // 大光比高光豁免
+            highlightAmount = 0.7             // 大光比：适度恢复，保留天空层次
         } else {
             switch input.highlightFraction {
-            case ...0.02: highlightAmount = 0.85  // 高光正常：轻微压
-            case 0.02...0.08: highlightAmount = 0.95
-            default: highlightAmount = 1.0        // 高光爆：全压
+            case ...0.02: highlightAmount = 1.0   // 高光正常：不动
+            case 0.02...0.08: highlightAmount = 0.8  // 轻微过曝：适度恢复
+            default: highlightAmount = 0.5        // 高光爆：强恢复
             }
         }
 

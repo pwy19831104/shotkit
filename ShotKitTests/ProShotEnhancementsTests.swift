@@ -24,7 +24,7 @@ final class ToneMappingTests: XCTestCase {
     func testNormalExposureLightTouch() {
         let decision = ToneMapping.decide(.init(shadowFraction: 0.05, highlightFraction: 0.01))
         XCTAssertEqual(decision.shadowAmount, 0.20, accuracy: 0.001)
-        XCTAssertEqual(decision.highlightAmount, 0.85, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
     }
 
     func testDarkSceneStrongLift() {
@@ -33,15 +33,15 @@ final class ToneMappingTests: XCTestCase {
     }
 
     func testBlownHighlightsFullRecovery() {
-        // 仅高光爆（暗部少）→ 全压；若暗部也多则触发大光比豁免
+        // 仅高光爆（暗部少）→ 强恢复（highlightAmount 小）；v72 修正语义反转
         let decision = ToneMapping.decide(.init(shadowFraction: 0.05, highlightFraction: 0.10))
-        XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 0.5, accuracy: 0.001)
     }
 
     func testMidRanges() {
         let decision = ToneMapping.decide(.init(shadowFraction: 0.25, highlightFraction: 0.02))
         XCTAssertEqual(decision.shadowAmount, 0.35, accuracy: 0.001)
-        XCTAssertEqual(decision.highlightAmount, 0.85, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
     }
 }
 
@@ -114,13 +114,13 @@ final class ZonalExposureTests: XCTestCase {
     func testHighDynamicRangeExemptsHighlights() {
         // P0-3：隔窗大光比（shadow>15% 且 highlight>3%）→ 高光豁免
         let decision = ToneMapping.decide(.init(shadowFraction: 0.2, highlightFraction: 0.05))
-        XCTAssertEqual(decision.highlightAmount, 0.5, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 0.7, accuracy: 0.001)
     }
 
     func testNormalSceneKeepsHighlightRecovery() {
-        // 普通场景（仅高光爆）→ 正常压高光
+        // 普通场景（仅高光爆）→ 强恢复高光；v72 修正语义反转
         let decision = ToneMapping.decide(.init(shadowFraction: 0.05, highlightFraction: 0.10))
-        XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 0.5, accuracy: 0.001)
     }
 }
 
