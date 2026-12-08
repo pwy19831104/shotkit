@@ -71,6 +71,36 @@ final class PhotoProcessorNormalizedTests: XCTestCase {
         XCTAssertEqual(normalized.imageOrientation, .up)
     }
 
+    func testCropUpsamplingBoostsShortEdge() {
+        // v48：裁切后成片最短边低于 2800 → Lanczos 上采样（最多 2 倍）
+        let cgImage = makeCGImage(width: 400, height: 300)
+        let upright = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
+        let rendered = PhotoProcessor.render(image: upright,
+                                             crop: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.5),
+                                             analysisAspect: 4.0 / 3.0,
+                                             aspect: .fourFive,
+                                             look: .natural)
+        XCTAssertNotNil(rendered)
+        // 裁切后约 160×150 → 最短边 150 → 放大 2 倍 → 300
+        let shortEdge = min(rendered!.size.width, rendered!.size.height)
+        XCTAssertGreaterThan(shortEdge, 150, "裁切后应被 Lanczos 上采样")
+        XCTAssertLessThanOrEqual(shortEdge, 300 + 1, "放大不超过 2 倍上限")
+    }
+
+    func testSmallImageUpsamplingCappedAt2x() {
+        // 测试图（400×300）短边 300 < 2800 → Lanczos 上采样 2 倍封顶 → 800×600
+        let cgImage = makeCGImage(width: 400, height: 300)
+        let upright = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
+        let rendered = PhotoProcessor.render(image: upright,
+                                             crop: nil,
+                                             analysisAspect: 4.0 / 3.0,
+                                             aspect: .fourFive,
+                                             look: .natural)
+        XCTAssertNotNil(rendered)
+        XCTAssertEqual(rendered!.size.width, 800)
+        XCTAssertEqual(rendered!.size.height, 600)
+    }
+
     func testRenderPortraitImageIsNotStretched() {
         // 端到端：竖拍照片（横 CGImage + .right）render 后成片宽高比 < 1（竖）
         // 修复前：normalized 画布 400×300 横向拉伸 → 成片接近横图

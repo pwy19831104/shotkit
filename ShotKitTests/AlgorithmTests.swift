@@ -1237,9 +1237,9 @@ final class NewLookTests: XCTestCase {
                                          aspect: .fourFive, look: .noir)
         XCTAssertNotNil(film)
         XCTAssertNotNil(noir)
-        // 尺寸与原图一致（无裁切）
-        XCTAssertEqual(film!.size.width, 400)
-        XCTAssertEqual(film!.size.height, 600)
+        // v48：短边低于 2800 阈值时 Lanczos 上采样（2 倍封顶）——400×600 → 800×1200
+        XCTAssertEqual(film!.size.width, 800)
+        XCTAssertEqual(film!.size.height, 1200)
     }
 }
 

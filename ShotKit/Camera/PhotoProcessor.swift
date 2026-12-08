@@ -77,6 +77,21 @@ enum PhotoProcessor {
             }
         }
 
+        // 2. 裁切后 Lanczos 上采样（v48 算法修复）：自动构图裁切损失像素，
+        // 成片最短边低于 2800px 时用高质量插值放大（最多 2 倍），配合 USM 补偿细节——
+        // 对标数码裁切放大管线，改善「成片清晰度低于原相机」的主要来源。
+        let currentMin = min(ciImage.extent.width, ciImage.extent.height)
+        if currentMin > 0 {
+            let upscale = min(2800.0 / currentMin, 2.0)
+            if upscale > 1.01 {
+                let lanczos = CIFilter(name: "CILanczosScaleTransform")!
+                lanczos.setValue(ciImage, forKey: kCIInputImageKey)
+                lanczos.setValue(upscale, forKey: kCIInputScaleKey)
+                lanczos.setValue(1.0, forKey: "inputAspectRatio")
+                ciImage = lanczos.outputImage ?? ciImage
+            }
+        }
+
         ciImage = applyLook(ciImage, look: look)
 
         guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
