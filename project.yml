@@ -42,6 +42,8 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: ShotKit 需要相机来实时分析构图、自动取景并拍摄。
         NSPhotoLibraryAddUsageDescription: ShotKit 需要相册权限来保存大师构图成片。
 

@@ -7,6 +7,7 @@ struct CameraPreview: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
+        view.camera = camera
         view.previewLayer.session = camera.session
         view.previewLayer.videoGravity = .resizeAspectFill
         camera.attach(previewLayer: view.previewLayer)
@@ -24,6 +25,9 @@ struct CameraPreview: UIViewRepresentable {
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
 
+    /// v76：方向变化时同步视频/拍照连接。
+    weak var camera: CameraSession?
+
     /// 前置镜头预览镜像（与自拍习惯一致）。
     var mirrorFront = false {
         didSet {
@@ -39,9 +43,13 @@ final class PreviewView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let connection = previewLayer.connection else { return }
-        if connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
+        // v76：预览跟随界面方向（横屏支持），不再固定 90°。
+        let interfaceOrientation = window?.windowScene?.interfaceOrientation ?? .portrait
+        let angle = CameraPolicy.videoRotationAngle(for: interfaceOrientation)
+        if connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
         }
+        camera?.updateConnectionOrientation(angle)
         if connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = mirrorFront

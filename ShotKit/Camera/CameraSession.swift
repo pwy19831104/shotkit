@@ -440,6 +440,21 @@ final class CameraSession: NSObject, ObservableObject {
         self.previewLayer = previewLayer
     }
 
+    /// v76：视频分析/拍照连接跟随界面方向（横屏支持）。
+    func updateConnectionOrientation(_ angle: CGFloat) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            if let videoConn = self.videoOutput.connection(with: .video),
+               videoConn.isVideoRotationAngleSupported(angle) {
+                videoConn.videoRotationAngle = angle
+            }
+            if let photoConn = self.photoOutput.connection(with: .video),
+               photoConn.isVideoRotationAngleSupported(angle) {
+                photoConn.videoRotationAngle = angle
+            }
+        }
+    }
+
     func setZoom(_ factor: CGFloat, animated: Bool) {
         // 会话未就绪时缓存，就绪后回放（desired/applied 分离）。
         pendingControls.setZoom(factor)

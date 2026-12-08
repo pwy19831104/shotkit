@@ -84,3 +84,21 @@ final class HighResSelectionTests: XCTestCase {
         XCTAssertNil(CameraSession.highestResolution(among: []))
     }
 }
+
+/// v76：界面方向 → 视频旋转角映射（横屏支持）。
+final class InterfaceOrientationMappingTests: XCTestCase {
+
+    func testOrientationToVideoAngle() {
+        XCTAssertEqual(CameraPolicy.videoRotationAngle(for: .portrait), 90)
+        XCTAssertEqual(CameraPolicy.videoRotationAngle(for: .portraitUpsideDown), 270)
+        XCTAssertEqual(CameraPolicy.videoRotationAngle(for: .landscapeLeft), 0)
+        XCTAssertEqual(CameraPolicy.videoRotationAngle(for: .landscapeRight), 180)
+    }
+
+    func testLandscapeAnalysisOrientation() {
+        // 横屏（0°）→ .up（不交换宽高）；竖屏（90°）→ .right（交换）
+        XCTAssertEqual(CameraPolicy.orientation(for: .back, rotationAngle: 0), .up)
+        XCTAssertEqual(CameraPolicy.orientation(for: .back, rotationAngle: 180), .down)
+        XCTAssertEqual(CameraPolicy.orientation(for: .back, rotationAngle: 90), .right)
+    }
+}

@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 
 /// 相机策略纯函数：镜头方向、镜像、闪光灯循环。
 /// 抽出来是为了单测——这些映射关系错一个，真机预览就会左右反。
@@ -35,6 +36,18 @@ enum CameraPolicy {
     /// 预览与成片是否水平镜像（前置自拍习惯）。
     static func isMirrored(for position: AVCaptureDevice.Position) -> Bool {
         position == .front
+    }
+
+    /// v76：界面方向 → 视频旋转角（videoRotationAngle，顺时针补偿角）。
+    /// 横屏支持：预览/视频分析/拍照连接都跟随界面方向。
+    static func videoRotationAngle(for orientation: UIInterfaceOrientation) -> CGFloat {
+        switch orientation {
+        case .portrait: return 90
+        case .portraitUpsideDown: return 270
+        case .landscapeLeft: return 0
+        case .landscapeRight: return 180
+        default: return 90
+        }
     }
 
     /// 闪光灯三态循环：auto → on → off。设备不支持时恒 off。
