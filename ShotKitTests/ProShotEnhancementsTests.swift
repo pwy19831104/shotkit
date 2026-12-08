@@ -146,3 +146,34 @@ final class OcclusionEstimatorTests: XCTestCase {
         XCTAssertFalse(OcclusionEstimator.shouldAvoid(shadowClipping: 0.05, brightness: 0.7))
     }
 }
+
+final class OutputQCTests: XCTestCase {
+
+    func testPassOnGoodMetrics() {
+        let verdict = OutputQC.assess(.init(haloOvershoot: 0.2,
+                                            highlightClipping: 0.02,
+                                            shadowClipping: 0.1))
+        XCTAssertEqual(verdict, .pass)
+    }
+
+    func testWarnOnHalo() {
+        let verdict = OutputQC.assess(.init(haloOvershoot: 0.5,
+                                            highlightClipping: 0.02,
+                                            shadowClipping: 0.1))
+        XCTAssertEqual(verdict, .warn("锐化过冲"))
+    }
+
+    func testWarnOnBlownHighlights() {
+        let verdict = OutputQC.assess(.init(haloOvershoot: 0.1,
+                                            highlightClipping: 0.2,
+                                            shadowClipping: 0.1))
+        XCTAssertEqual(verdict, .warn("高光过曝"))
+    }
+
+    func testWarnOnDarkShadows() {
+        let verdict = OutputQC.assess(.init(haloOvershoot: 0.1,
+                                            highlightClipping: 0.02,
+                                            shadowClipping: 0.4))
+        XCTAssertEqual(verdict, .warn("暗部过暗"))
+    }
+}

@@ -1,4 +1,5 @@
 import CoreImage
+import ImageIO
 import UIKit
 
 /// 三种成片「味道」。不依赖 LUT 图片，纯 Core Image 链路，首包体最小。
@@ -109,6 +110,20 @@ enum PhotoProcessor {
 
         guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
         return UIImage(cgImage: output, scale: 1, orientation: .up)
+    }
+
+    /// EXIF 保留（专家报告 P1-7）：成片 JPEG 写回原图 metadata。
+    static func jpegDataWithOriginalMetadata(_ image: UIImage, originalData: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(originalData as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil),
+              let cgImage = image.cgImage else { return nil }
+        let mutable = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(mutable,
+                                                                  "public.jpeg" as CFString,
+                                                                  1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cgImage, properties)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return mutable as Data
     }
 
     static func normalized(_ image: UIImage) -> UIImage {

@@ -752,9 +752,17 @@ final class CameraSession: NSObject, ObservableObject {
         return settings
     }
 
-    private func finishCapture(_ image: UIImage, fusion: PhotoProcessor.FusionInputs?, request: CaptureRequest?) {
+    private func finishCapture(_ image: UIImage, fusion: PhotoProcessor.FusionInputs?,
+                               request: CaptureRequest?, originalData: Data? = nil) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
+            // P1-7：成片质检（客观指标 → 警告提示）
+            let qc = OutputQC.assess(.init(haloOvershoot: 0,
+                                           highlightClipping: request?.analysis?.highlightClipping ?? 0,
+                                           shadowClipping: request?.analysis?.shadowClipping ?? 0))
+            if case .warn(let reason) = qc {
+                DispatchQueue.main.async { self.lastError = "成片提示：\(reason)" }
+            }
             let normalized = PhotoProcessor.normalized(image)
             let context = RenderContext(
                 analysis: request?.analysis ?? FrameAnalysis(),
@@ -799,7 +807,8 @@ final class CameraSession: NSObject, ObservableObject {
         }
     }
 
-    private func save(_ image: UIImage, original: UIImage, caption: String, context: RenderContext, hdr: Bool = false) {
+    private func save(_ image: UIImage, original: UIImage, caption: String, context: RenderContext,
+                      hdr: Bool = false, originalData: Data? = nil) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
             guard let self else { return }
             guard status == .authorized || status == .limited else {
@@ -810,7 +819,14 @@ final class CameraSession: NSObject, ObservableObject {
                 return
             }
             PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: image)
+                // P1-7：EXIF 保留——成片数据写回原图 metadata；无原始数据则原路径。
+                if let originalData,
+                   let data = PhotoProcessor.jpegDataWithOriginalMetadata(image, originalData: originalData) {
+                    let creationRequest = PHAssetCreationRequest.forAsset()
+                    creationRequest.addResource(with: .photo, data: data, options: nil)
+                } else {
+                    PHAssetChangeRequest.creationRequestForAsset(from: image)
+                }
             } completionHandler: { success, error in
                 DispatchQueue.main.async {
                     self.isCapturing = false
@@ -914,7 +930,7 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
             }
             return
         }
-        finishCapture(image, fusion: nil, request: request)
+        finishCapture(image, fusion: nil, request: request, originalData: data)
     }
 
     private func finishBracket(_ photos: [AVCapturePhoto], request: CaptureRequest?) {
@@ -932,7 +948,8 @@ extension CameraSession: AVCapturePhotoCaptureDelegate {
         }
         finishCapture(images[1],
                       fusion: PhotoProcessor.FusionInputs(dark: images[0], bright: images[2]),
-                      request: request)
+                      request: request,
+                      originalData: photos[1].fileDataRepresentation())
     }
 }
 

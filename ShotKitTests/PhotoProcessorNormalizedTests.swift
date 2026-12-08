@@ -119,3 +119,18 @@ final class PhotoProcessorNormalizedTests: XCTestCase {
         XCTAssertEqual(aspectRatio, 0.482, accuracy: 0.02)
     }
 }
+
+extension PhotoProcessorNormalizedTests {
+    func testRenderDeterministic() {
+        // 回归稳定性（专家报告五-13）：同图两次渲染结果一致
+        let cgImage = makeCGImage(width: 400, height: 300)
+        let upright = UIImage(cgImage: cgImage, scale: 1, orientation: .up)
+        let first = PhotoProcessor.render(image: upright, crop: nil,
+                                          analysisAspect: 4.0 / 3.0,
+                                          aspect: .fourFive, look: .natural)
+        let second = PhotoProcessor.render(image: upright, crop: nil,
+                                           analysisAspect: 4.0 / 3.0,
+                                           aspect: .fourFive, look: .natural)
+        XCTAssertEqual(first?.pngData(), second?.pngData(), "同图多次渲染必须确定一致")
+    }
+}
