@@ -206,6 +206,7 @@ struct CameraScreen: View {
     private var topBar: some View {
         VStack(spacing: 9) {
             HStack(spacing: 8) {
+                // 去 Spacer：让模式条吃满剩余宽度，露出全部 5 个模式（v46 修复「只有人像」）。
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(SceneMode.manualCases) { item in
@@ -214,7 +215,7 @@ struct CameraScreen: View {
                     }
                     .padding(.vertical, 2)
                 }
-                Spacer(minLength: 0)
+                .layoutPriority(1)
                 scoreBadge
                 Button {
                     isVideoMode.toggle()
@@ -253,12 +254,12 @@ struct CameraScreen: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: item.symbol).font(.system(size: 11, weight: .semibold))
-                Text(item.title).font(.system(size: 13, weight: .semibold))
+                Image(systemName: item.symbol).font(.system(size: 10, weight: .semibold))
+                Text(item.title).font(.system(size: 12, weight: .semibold))
             }
             .foregroundStyle(active ? Color.black : Color.white.opacity(0.9))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
             .background(active ? Color.accentGold : Color.black.opacity(0.34), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(active ? 0 : 0.1), lineWidth: 0.5))
         }
