@@ -144,7 +144,7 @@
 		1F46B6E28912A510B7A67D26 /* AngleAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngleAdvisor.swift; sourceTree = "<group>"; };
 		1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchEditorScreen.swift; sourceTree = "<group>"; };
 		20F41F558EC05906DA35DB71 /* LibraryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScreen.swift; sourceTree = "<group>"; };
-		2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		28189CC4DC44D3852945930F /* ShotStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotStats.swift; sourceTree = "<group>"; };
 		2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPose.swift; sourceTree = "<group>"; };
 		2D9718A935E905B1FB6A3206 /* CubeLUT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeLUT.swift; sourceTree = "<group>"; };
@@ -199,7 +199,7 @@
 		8779A1B03D33D173E499C524 /* ReflectionHeuristic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionHeuristic.swift; sourceTree = "<group>"; };
 		90C57E79AFFAD7B306E43BF5 /* AspectAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectAdvisor.swift; sourceTree = "<group>"; };
 		91BB4DEC28A9F3F3B96103C4 /* EdgeAwareSharpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeAwareSharpening.swift; sourceTree = "<group>"; };
-		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E4239EF9A0341DB36941982 /* VariantStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantStrip.swift; sourceTree = "<group>"; };
 		9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectRatio.swift; sourceTree = "<group>"; };
 		A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShotKitUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -707,6 +707,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H5YQ9HSATA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ShotKit/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -813,6 +814,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H5YQ9HSATA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ShotKit/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

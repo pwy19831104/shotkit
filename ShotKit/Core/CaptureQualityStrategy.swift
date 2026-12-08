@@ -9,6 +9,10 @@ enum CaptureQualityStrategy {
     static func preferHighResSingleShot(brightness: CGFloat,
                                         shadowClipping: CGFloat,
                                         highlightClipping: CGFloat) -> Bool {
-        brightness > 0.45 && shadowClipping < 0.15 && highlightClipping < 0.06
+        // v75：充足光照（brightness>0.5）→ 48MP 单拍，即使有暗家具——
+        // 亮房间的暗物是低 ISO 纯暗（非噪点），阴影感知降噪（v73）已处理。
+        // 旧逻辑 shadowClipping<0.15 把「亮房间+黑钢琴」误判为需降噪→12MP→偏软（真机）。
+        if brightness > 0.5 && highlightClipping < 0.10 { return true }
+        return brightness > 0.45 && shadowClipping < 0.15 && highlightClipping < 0.06
     }
 }

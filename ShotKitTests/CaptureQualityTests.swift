@@ -93,3 +93,19 @@ final class CompositionHysteresisTests: XCTestCase {
         XCTAssertEqual(AngleAdvisor.advice(for: .landscape, currentPitch: -107), "")
     }
 }
+
+/// v75：亮房间+暗家具 → 48MP 单拍（暗物是纯暗非噪点，阴影降噪处理）。
+final class BrightRoomDarkFurnitureTests: XCTestCase {
+
+    func testBrightRoomWithDarkPianoPrefersSingleShot() {
+        // 真机：亮墙房间（brightness 0.6）+ 黑钢琴（shadow 0.3）→ 应 48MP 单拍保分辨率
+        XCTAssertTrue(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.6, shadowClipping: 0.3, highlightClipping: 0.04))
+    }
+
+    func testBrightButSeverelyBlownStillBracket() {
+        // 高光严重过曝（>10%）→ 仍三连拍恢复
+        XCTAssertFalse(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.6, shadowClipping: 0.3, highlightClipping: 0.15))
+    }
+}
