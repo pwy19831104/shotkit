@@ -1,27 +1,57 @@
 import CoreMotion
 import Foundation
 
+/// 水平仪信号平滑：EMA 低通 + 死区。静止时滤噪声（稳）、转动时快速跟随（灵）。
+struct TiltSmoother {
+    private(set) var smoothed: CGFloat?
+    let emaAlpha: CGFloat
+    let deadbandDegrees: CGFloat
+
+    init(emaAlpha: CGFloat = 0.35, deadbandDegrees: CGFloat = 0.1) {
+        self.emaAlpha = emaAlpha
+        self.deadbandDegrees = deadbandDegrees
+    }
+
+    /// 输入新角度，返回应展示的值；死区内返回 nil（不更新 UI，消除微抖）。
+    mutating func update(_ degrees: CGFloat) -> CGFloat? {
+        guard let previous = smoothed else {
+            smoothed = degrees
+            return degrees
+        }
+        let candidate = previous + (degrees - previous) * emaAlpha
+        guard abs(candidate - previous) >= deadbandDegrees else { return nil }
+        smoothed = candidate
+        return candidate
+    }
+
+    mutating func reset() { smoothed = nil }
+}
+
 /// 陀螺仪水平：暗光下视觉地平线检测不到时，用设备姿态兜底。
 /// 竖持拍摄时画面倾斜角 = -attitude.roll（绕设备 X 轴，符号需真机确认）。
 final class MotionTiltProvider {
     private let motion = CMMotionManager()
+    private var smoother = TiltSmoother()
     private(set) var rollDegrees: CGFloat?
 
     var onUpdate: ((CGFloat) -> Void)?
 
     func start() {
         guard motion.isDeviceMotionAvailable else { return }
-        motion.deviceMotionUpdateInterval = 0.1
+        // 60Hz 采样跟手（v45：10Hz 时水平仪跳动滞后）；稳靠 EMA+死区。
+        motion.deviceMotionUpdateInterval = 1.0 / 60.0
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let self, let data else { return }
             let degrees = Self.angle(fromRoll: CGFloat(data.attitude.roll))
-            self.rollDegrees = degrees
-            self.onUpdate?(degrees)
+            guard let smoothed = self.smoother.update(degrees) else { return }
+            self.rollDegrees = smoothed
+            self.onUpdate?(smoothed)
         }
     }
 
     func stop() {
         motion.stopDeviceMotionUpdates()
+        smoother.reset()
     }
 
     /// 设备 roll（弧度）→ 画面倾斜角（度）。与视觉地平线约定一致：正 = 向左倾。
