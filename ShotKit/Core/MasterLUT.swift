@@ -27,7 +27,8 @@ enum MasterLUT: String, CaseIterable, Identifiable {
         }
     }
 
-    static let dimension = 8
+    /// v52：精度 8³ → 16³（4096 项），消除低精度 LUT 的色阶痕迹（真机反馈）。
+    static let dimension = 16
 
     /// 程序化生成 3D LUT（R 最快变化、B 最慢，与 CIColorCube 约定一致）。
     var cube: CubeLUT {

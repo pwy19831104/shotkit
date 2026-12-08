@@ -9,13 +9,13 @@ final class AdaptiveSharpnessTests: XCTestCase {
     }
 
     func testBrightFullSharpening() {
-        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.5), 0.60, accuracy: 0.001)
-        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.9), 0.60, accuracy: 0.001)
+        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.5), 0.52, accuracy: 0.001)
+        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.9), 0.52, accuracy: 0.001)
     }
 
     func testMidLinearRamp() {
-        // 0.375 → 中点 0.475
-        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.375), 0.475, accuracy: 0.001)
+        // 0.375 → 中点 (0.35+0.52)/2 = 0.435
+        XCTAssertEqual(AdaptiveSharpness.intensity(forLuma: 0.375), 0.435, accuracy: 0.001)
     }
 }
 

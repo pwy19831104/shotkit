@@ -8,8 +8,8 @@ final class MasterLUTTests: XCTestCase {
     func testAllLUTsGenerateValidCube() {
         for lut in MasterLUT.allCases {
             let cube = lut.cube
-            XCTAssertEqual(cube.dimension, 8)
-            XCTAssertEqual(cube.data.count, 8 * 8 * 8)
+            XCTAssertEqual(cube.dimension, 16)
+            XCTAssertEqual(cube.data.count, 16 * 16 * 16)
             XCTAssertEqual(cube.is3D, true)
         }
     }
@@ -42,11 +42,11 @@ final class MasterLUTTests: XCTestCase {
     }
 
     func testTealOrangeShiftsTones() {
-        // 暗部（0.1）应偏青：B 提升、R 压低
+        // 暗部（0）应偏青：B 提升、R 压低
         let dark = MasterLUT.tealOrange.cube.data[0]  // r=0,g=0,b=0
         XCTAssertGreaterThan(dark.z, dark.x)
         // 亮部（接近白）应偏橙：R 提升、B 压低
-        let bright = MasterLUT.tealOrange.cube.data[511]  // r=1,g=1,b=1
+        let bright = MasterLUT.tealOrange.cube.data[4095]  // r=1,g=1,b=1
         XCTAssertGreaterThan(bright.x, bright.z)
     }
 
@@ -58,7 +58,7 @@ final class MasterLUTTests: XCTestCase {
 
     func testMoodyGrayDesaturates() {
         // 高饱和输入（纯红）应被拉向灰
-        let pureRed = MasterLUT.moodyGray.cube.data[7]  // r=1,g=0,b=0
+        let pureRed = MasterLUT.moodyGray.cube.data[15]  // r=1,g=0,b=0（16³：index 15）
         XCTAssertGreaterThan(pureRed.y, 0.08, "纯红在高级灰下 G 通道应被抬升（降饱和）")
     }
 }

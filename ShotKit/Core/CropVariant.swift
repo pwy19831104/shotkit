@@ -28,8 +28,8 @@ enum CropVariant: String, CaseIterable, Identifiable {
     var fillMultiplier: CGFloat {
         switch self {
         case .safety: 1.0
-        case .closeUp: 1.35
-        case .room: 0.65
+        case .closeUp: 1.5
+        case .room: 0.55
         }
     }
 }
