@@ -117,8 +117,8 @@ enum PhotoProcessor {
                 "inputTargetNeutral": CIVector(x: 6750, y: 2)
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: 0.28
+                kCIInputRadiusKey: 1.2,
+                kCIInputIntensityKey: 0.60
             ])
 
         case .cinematic:
@@ -143,8 +143,8 @@ enum PhotoProcessor {
                 kCIInputRadiusKey: 1.6
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.0,
-                kCIInputIntensityKey: 0.22
+                kCIInputRadiusKey: 1.1,
+                kCIInputIntensityKey: 0.55
             ])
 
         case .mono:
@@ -156,6 +156,10 @@ enum PhotoProcessor {
             output = output.applyingFilter("CIVignette", parameters: [
                 kCIInputIntensityKey: 0.3,
                 kCIInputRadiusKey: 1.7
+            ])
+            output = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.1,
+                kCIInputIntensityKey: 0.55
             ])
 
         case .film:
@@ -174,6 +178,10 @@ enum PhotoProcessor {
                 kCIInputIntensityKey: 0.35,
                 kCIInputRadiusKey: 1.5
             ])
+            output = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.1,
+                kCIInputIntensityKey: 0.55
+            ])
 
         case .noir:
             // 硬调：高反差黑白 + 强暗角
@@ -185,6 +193,10 @@ enum PhotoProcessor {
             output = output.applyingFilter("CIVignette", parameters: [
                 kCIInputIntensityKey: 0.55,
                 kCIInputRadiusKey: 1.4
+            ])
+            output = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.1,
+                kCIInputIntensityKey: 0.55
             ])
         }
         return output

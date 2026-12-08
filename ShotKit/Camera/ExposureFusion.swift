@@ -26,7 +26,8 @@ enum ExposureFusion {
         case .night:
             return analysis.shadowClipping > 0.25 || analysis.highlightClipping > 0.03
         default:
-            return analysis.highlightClipping > 0.04 && analysis.shadowClipping > 0.30
+            // v47 放宽：室内大光比也走三连拍融合（多帧降噪，对标原相机 SmartHDR 的清晰度）。
+            return analysis.highlightClipping > 0.02 && analysis.shadowClipping > 0.15
         }
     }
 
