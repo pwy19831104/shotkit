@@ -29,6 +29,9 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var exposureReason: String?
     /// v53：评分制构图的获胜理由（「视线向右 · 右侧留白」等）。
     @Published private(set) var compositionReasons: [String] = []
+    /// v55：主体框跟踪器（ID 稳定 + 速度外推 + 大跳变切换，比简单 EMA 更强）。
+    private var faceTracker = BoxTracker(extrapolateFrames: 3, emaSmoothing: 0.3)
+    private var bodyTracker = BoxTracker(extrapolateFrames: 3, emaSmoothing: 0.3)
 
     /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
     let preference: PreferenceLearner
@@ -149,6 +152,20 @@ final class MasterDirector: ObservableObject {
             effective.eyeCenter = nil
             effective.faceYaw = nil
             effective.faceQuality = nil
+        }
+
+        // 1.5 主体框跟踪稳定（v55）：BoxTracker 短帧丢失外推保持、大跳变直接切换。
+        if let face = effective.face {
+            let tracked = faceTracker.update(detections: [(box: face, confidence: 1)])
+            if let stable = tracked.first { effective.face = stable.box }
+        } else {
+            _ = faceTracker.update(detections: [])
+        }
+        if let person = effective.person {
+            let tracked = bodyTracker.update(detections: [(box: person, confidence: 1)])
+            if let stable = tracked.first { effective.person = stable.box }
+        } else {
+            _ = bodyTracker.update(detections: [])
         }
 
         self.analysis = analysis
