@@ -372,6 +372,12 @@ struct CameraScreen: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                 }
+                // P2-9：实时拍摄警告（遮挡/过曝）
+                if let first = director.captureWarnings.first {
+                    Text(first)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.orange)
+                }
 
                 // 构图教学：为什么这样裁（拍后点评同源）
                 if !director.liveCoachText.isEmpty {

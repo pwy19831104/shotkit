@@ -29,6 +29,8 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var exposureReason: String?
     /// v53：评分制构图的获胜理由（「视线向右 · 右侧留白」等）。
     @Published private(set) var compositionReasons: [String] = []
+    /// P2-9：拍摄端实时警告（遮挡/过曝启发式，专家报告建议在按下快门前提示）。
+    @Published private(set) var captureWarnings: [String] = []
     /// v55：主体框跟踪器（ID 稳定 + 速度外推 + 大跳变切换，比简单 EMA 更强）。
     private var faceTracker = BoxTracker(extrapolateFrames: 3, emaSmoothing: 0.3)
     private var bodyTracker = BoxTracker(extrapolateFrames: 3, emaSmoothing: 0.3)
@@ -167,6 +169,17 @@ final class MasterDirector: ObservableObject {
         } else {
             _ = bodyTracker.update(detections: [])
         }
+
+        // 1.6 拍摄端实时警告（P0-4/P2-9）：遮挡/过曝启发式，快门前提示。
+        var warnings: [String] = []
+        if OcclusionEstimator.shouldAvoid(shadowClipping: effective.shadowClipping,
+                                          brightness: effective.brightness) {
+            warnings.append("边缘遮挡较多，建议靠近或调整机位")
+        }
+        if effective.highlightClipping > 0.06 {
+            warnings.append("高光过曝，点按亮处降低曝光")
+        }
+        captureWarnings = warnings
 
         self.analysis = analysis
         averageProcessing = averageProcessing * 0.8 + analysis.processingTime * 0.2

@@ -123,3 +123,26 @@ final class ZonalExposureTests: XCTestCase {
         XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
     }
 }
+
+final class OcclusionEstimatorTests: XCTestCase {
+
+    func testEdgeOcclusionEstimated() {
+        // 中等亮度 + 高暗部占比 → 遮挡嫌疑（窗框/木梁）
+        let estimate = OcclusionEstimator.estimate(shadowClipping: 0.35, brightness: 0.45)
+        XCTAssertGreaterThan(estimate, 0.35)
+        XCTAssertTrue(OcclusionEstimator.shouldAvoid(shadowClipping: 0.35, brightness: 0.45))
+    }
+
+    func testDarkSceneNotConfusedAsOcclusion() {
+        // 整体很暗（夜景）→ 不是遮挡（亮度低 → midScene 低 → 估计低）
+        let estimate = OcclusionEstimator.estimate(shadowClipping: 0.5, brightness: 0.1)
+        XCTAssertLessThan(estimate, 0.2)
+        XCTAssertFalse(OcclusionEstimator.shouldAvoid(shadowClipping: 0.5, brightness: 0.1))
+    }
+
+    func testBrightSceneNoOcclusion() {
+        let estimate = OcclusionEstimator.estimate(shadowClipping: 0.05, brightness: 0.7)
+        XCTAssertLessThan(estimate, 0.1)
+        XCTAssertFalse(OcclusionEstimator.shouldAvoid(shadowClipping: 0.05, brightness: 0.7))
+    }
+}
