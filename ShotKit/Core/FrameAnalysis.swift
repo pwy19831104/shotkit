@@ -39,6 +39,9 @@ struct FrameAnalysis {
     var sharpness: CGFloat = 0
     /// 人脸拍摄质量 0...1（Vision faceCaptureQuality），决定性瞬间用。
     var faceQuality: CGFloat?
+    /// v68：微笑/睁眼评分（Vision 面部地标提取），决定性瞬间表情信号。
+    var smileScore: CGFloat?
+    var eyeOpenScore: CGFloat?
     /// 最近一次场景分类的前 N 个标签。
     var sceneLabels: [(identifier: String, confidence: CGFloat)] = []
     /// 帧采集时刻（CFAbsoluteTime），快门时校验新鲜度用。

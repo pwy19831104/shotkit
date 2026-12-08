@@ -11,6 +11,8 @@ final class CompositionAnalyzer {
     private var busy = false
 
     private let faceRequest = VNDetectFaceRectanglesRequest()
+    /// v68：面部地标（微笑/睁眼信号提取）——随第二层隔帧跑。
+    private let landmarksRequest = VNDetectFaceLandmarksRequest()
     private let humanRequest = VNDetectHumanRectanglesRequest()
     private let poseRequest = VNDetectHumanBodyPoseRequest()
     private let saliencyRequest = VNGenerateAttentionBasedSaliencyImageRequest()
@@ -31,6 +33,12 @@ final class CompositionAnalyzer {
 
     /// 分析能力位掩码：按场景裁剪 Vision 请求集合（主线程写，分析队列读）。
     var capabilities: AnalysisCapabilities = .all
+
+    /// v68：检测节流门控（E23 接线）——全量人脸/人体检测隔帧跑，
+    /// 中间帧用速度外推保持主体（仅分析队列访问）。
+    private var trackingGate = TrackingGate(detectionEveryNFrames: 2)
+    private var lastFaceAnalysis = FrameAnalysis()
+    private var lastPersonBox: CGRect?
 
     private var currentPolicy: AnalysisThrottle.Policy {
         AnalysisThrottle.policy(thermal: ProcessInfo.processInfo.thermalState,
@@ -96,15 +104,18 @@ final class CompositionAnalyzer {
             let policy = self.currentPolicy
             let capabilities = self.capabilities
 
-            // 第一层：每帧必跑（脸 + 人体），主体不能丢。
-            var layerOne: [VNRequest] = []
-            if capabilities.contains(.face) { layerOne.append(self.faceRequest) }
-            if capabilities.contains(.human) { layerOne.append(self.humanRequest) }
-            if !layerOne.isEmpty {
-                do {
-                    try handler.perform(layerOne)
-                } catch {
-                    // 识别失败也要把亮度信息交出去，构图不是唯一的事。
+            // 第一层：主体检测——v68 接入 TrackingGate：隔帧全量，中间帧外推。
+            let runDetection = self.trackingGate.shouldRunDetection()
+            if runDetection {
+                var layerOne: [VNRequest] = []
+                if capabilities.contains(.face) { layerOne.append(self.faceRequest) }
+                if capabilities.contains(.human) { layerOne.append(self.humanRequest) }
+                if !layerOne.isEmpty {
+                    do {
+                        try handler.perform(layerOne)
+                    } catch {
+                        // 识别失败也要把亮度信息交出去，构图不是唯一的事。
+                    }
                 }
             }
 
@@ -116,6 +127,7 @@ final class CompositionAnalyzer {
                 if capabilities.contains(.horizon) { layerTwo.append(self.horizonRequest) }
                 if capabilities.contains(.text) { layerTwo.append(self.textRequest) }
                 if capabilities.contains(.quality) { layerTwo.append(self.qualityRequest) }
+                if capabilities.contains(.face) { layerTwo.append(self.landmarksRequest) }
                 if !layerTwo.isEmpty {
                     do {
                         try handler.perform(layerTwo)
@@ -132,22 +144,57 @@ final class CompositionAnalyzer {
                 } catch { }
             }
 
-            let faces = (self.faceRequest.results ?? []).sorted { $0.boundingBox.area > $1.boundingBox.area }
-            analysis.faces = faces.map { Self.topLeft($0.boundingBox) }
-            if let face = faces.first {
-                analysis.face = Self.topLeft(face.boundingBox)
-                analysis.eyeCenter = Self.eyeCenter(of: face)
-                if let yaw = face.yaw {
-                    analysis.faceYaw = CGFloat(yaw.doubleValue)
+            if runDetection {
+                let faces = (self.faceRequest.results ?? []).sorted { $0.boundingBox.area > $1.boundingBox.area }
+                analysis.faces = faces.map { Self.topLeft($0.boundingBox) }
+                if let face = faces.first {
+                    analysis.face = Self.topLeft(face.boundingBox)
+                    analysis.eyeCenter = Self.eyeCenter(of: face)
+                    if let yaw = face.yaw {
+                        analysis.faceYaw = CGFloat(yaw.doubleValue)
+                    }
+                }
+                if let human = (self.humanRequest.results ?? []).max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
+                    analysis.person = Self.topLeft(human.boundingBox)
+                }
+                // 喂跟踪器：检测帧更新 ID/速度。
+                var detections: [(box: CGRect, confidence: Float)] = []
+                if let face = analysis.face { detections.append((face, 1)) }
+                if let person = analysis.person { detections.append((person, 1)) }
+                _ = self.trackingGate.update(detections: detections)
+                self.lastFaceAnalysis = analysis
+                self.lastPersonBox = analysis.person
+            } else {
+                // 中间帧：速度外推保持主体，附属字段沿用上次检测（Stabilizer 再平滑）。
+                let tracked = self.trackingGate.extrapolate()
+                let previous = self.lastFaceAnalysis
+                analysis.faces = previous.faces
+                analysis.eyeCenter = previous.eyeCenter
+                analysis.faceYaw = previous.faceYaw
+                if let lastFace = previous.face {
+                    analysis.face = tracked.first { BoxTracker.iou($0.box, lastFace) > 0.2 }?.box ?? lastFace
+                }
+                if let lastPerson = self.lastPersonBox {
+                    analysis.person = tracked.first { BoxTracker.iou($0.box, lastPerson) > 0.2 }?.box ?? lastPerson
                 }
             }
 
             if let bestQuality = self.qualityRequest.results?.max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
                 analysis.faceQuality = CGFloat(bestQuality.faceCaptureQuality ?? 0)
+            } else if !runDetection {
+                analysis.faceQuality = self.lastFaceAnalysis.faceQuality
             }
 
-            if let human = (self.humanRequest.results ?? []).max(by: { $0.boundingBox.area < $1.boundingBox.area }) {
-                analysis.person = Self.topLeft(human.boundingBox)
+            // v68：面部地标 → 微笑/睁眼评分（E26 接线）。
+            if let landmarks = self.landmarksRequest.results?.max(by: { $0.boundingBox.area < $1.boundingBox.area })?.landmarks {
+                let lipPoints = landmarks.outerLips?.normalizedPoints ?? []
+                let eyePoints = landmarks.leftEye?.normalizedPoints ?? []
+                let scores = ExpressionSignal.scores(outerLips: lipPoints, eye: eyePoints)
+                analysis.smileScore = scores.smile
+                analysis.eyeOpenScore = scores.eyeOpen
+            } else if !runDetection {
+                analysis.smileScore = self.lastFaceAnalysis.smileScore
+                analysis.eyeOpenScore = self.lastFaceAnalysis.eyeOpenScore
             }
 
             if let poseObservation = self.poseRequest.results?.first,

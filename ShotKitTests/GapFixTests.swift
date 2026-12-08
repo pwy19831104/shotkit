@@ -62,3 +62,52 @@ final class HaloMeasureTests: XCTestCase {
         XCTAssertLessThan(halo, 0.1, "自然边缘不应误判为 halo")
     }
 }
+
+/// v68：地标点集 → 表情评分（Vision 归一化坐标，y 向上）。
+final class ExpressionLandmarkScoresTests: XCTestCase {
+
+    func testSmilingLipsScore() {
+        // 嘴角 (0,0)/(1,0)，上唇最高 0.1 → lift 0.1 / width 1 × 4 = 0.4
+        let lips: [CGPoint] = [
+            CGPoint(x: 0, y: 0), CGPoint(x: 0.25, y: 0.06), CGPoint(x: 0.5, y: 0.1),
+            CGPoint(x: 0.75, y: 0.06), CGPoint(x: 1, y: 0), CGPoint(x: 0.5, y: -0.05)
+        ]
+        let scores = ExpressionSignal.scores(outerLips: lips, eye: [])
+        XCTAssertEqual(scores.smile ?? 0, 0.4, accuracy: 0.001)
+        XCTAssertNil(scores.eyeOpen)
+    }
+
+    func testNeutralLipsZero() {
+        let lips: [CGPoint] = [
+            CGPoint(x: 0, y: 0), CGPoint(x: 0.25, y: -0.01), CGPoint(x: 0.5, y: -0.02),
+            CGPoint(x: 0.75, y: -0.01), CGPoint(x: 1, y: 0), CGPoint(x: 0.5, y: -0.06)
+        ]
+        XCTAssertEqual(ExpressionSignal.scores(outerLips: lips, eye: []).smile ?? -1, 0, accuracy: 0.001)
+    }
+
+    func testOpenEyeScore() {
+        // 开度 0.35 / 宽 1 → 满睁 1.0
+        let eye: [CGPoint] = [
+            CGPoint(x: 0.5, y: 0.35), CGPoint(x: 0.5, y: 0),
+            CGPoint(x: 0, y: 0.175), CGPoint(x: 1, y: 0.175)
+        ]
+        let scores = ExpressionSignal.scores(outerLips: [], eye: eye)
+        XCTAssertEqual(scores.eyeOpen ?? 0, 1.0, accuracy: 0.001)
+        XCTAssertNil(scores.smile)
+    }
+
+    func testClosedEyeZero() {
+        let eye: [CGPoint] = [
+            CGPoint(x: 0.5, y: 0.1), CGPoint(x: 0.5, y: 0.1),
+            CGPoint(x: 0, y: 0.1), CGPoint(x: 1, y: 0.1)
+        ]
+        XCTAssertEqual(ExpressionSignal.scores(outerLips: [], eye: eye).eyeOpen ?? -1, 0, accuracy: 0.001)
+    }
+
+    func testInsufficientPointsReturnNil() {
+        let few: [CGPoint] = [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0)]
+        let scores = ExpressionSignal.scores(outerLips: few, eye: few)
+        XCTAssertNil(scores.smile)
+        XCTAssertNil(scores.eyeOpen)
+    }
+}

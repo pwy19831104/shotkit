@@ -41,6 +41,29 @@ enum ExpressionSignal {
         hypot(a.x - b.x, a.y - b.y)
     }
 
+    /// v68：从 Vision 地标点集提取评分（Vision 归一化坐标，y 向上）。
+    /// 嘴角 = outerLips 最左/最右点；上唇 = 最高点；眼睑开度 = 眼区域 y 跨度/宽。
+    /// 注意：smileScore 是 y-down 约定（v35），这里做 y 翻转适配。
+    static func scores(outerLips: [CGPoint], eye: [CGPoint]) -> (smile: CGFloat?, eyeOpen: CGFloat?) {
+        var smile: CGFloat?
+        var eyeOpen: CGFloat?
+        if outerLips.count >= 6,
+           let left = outerLips.min(by: { $0.x < $1.x }),
+           let right = outerLips.max(by: { $0.x < $1.x }),
+           let upper = outerLips.max(by: { $0.y < $1.y }) {
+            let flip: (CGPoint) -> CGPoint = { CGPoint(x: $0.x, y: 1 - $0.y) }
+            smile = smileScore(leftCorner: flip(left), rightCorner: flip(right), upperLip: flip(upper))
+        }
+        if eye.count >= 4,
+           let top = eye.max(by: { $0.y < $1.y }),
+           let bottom = eye.min(by: { $0.y < $1.y }),
+           let l = eye.min(by: { $0.x < $1.x }),
+           let r = eye.max(by: { $0.x < $1.x }) {
+            eyeOpen = eyeOpenScore(top: top, bottom: bottom, left: l, right: r)
+        }
+        return (smile, eyeOpen)
+    }
+
     private static func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat {
         min(max(v, lo), hi)
     }

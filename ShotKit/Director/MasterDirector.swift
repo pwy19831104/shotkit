@@ -227,6 +227,8 @@ final class MasterDirector: ObservableObject {
         // 1.5 决定性瞬间：峰值检测 + 自动捕捉。
         moment = momentDetector.update(faceQuality: analysis.faceQuality,
                                        sharpness: analysis.sharpness,
+                                       smile: analysis.smileScore,
+                                       eyeOpen: analysis.eyeOpenScore,
                                        stability: motionStability,
                                        now: now.timeIntervalSince1970)
         if moment.captured {
