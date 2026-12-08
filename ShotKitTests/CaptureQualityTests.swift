@@ -68,3 +68,28 @@ final class AdaptiveRadiusTests: XCTestCase {
         XCTAssertEqual(AdaptiveSharpness.radius(forShortEdge: 1000), 1.2, accuracy: 0.001)
     }
 }
+
+/// v74 候选滞回：轻微抖动保持上一帧构图，防框横跳。
+final class CompositionHysteresisTests: XCTestCase {
+
+    func testHysteresisKeepsPreviousOnJitter() {
+        var analysis = FrameAnalysis()
+        analysis.imageSize = CGSize(width: 1080, height: 1920)
+        analysis.face = CGRect(x: 0.4, y: 0.3, width: 0.2, height: 0.25)
+        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let aa: CGFloat = 1080.0 / 1920.0
+        let first = CropPlanner.scoredPlan(analysis: analysis, mode: .portrait,
+                                           aspect: .fourFive, visible: visible, analysisAspect: aa)
+        // 轻微抖动（0.5% 位移）→ 应保持上一帧构图
+        analysis.face = CGRect(x: 0.405, y: 0.302, width: 0.2, height: 0.25)
+        let second = CropPlanner.scoredPlan(analysis: analysis, mode: .portrait,
+                                            aspect: .fourFive, visible: visible, analysisAspect: aa,
+                                            previous: first)
+        XCTAssertEqual(second.plan.rect, first.plan.rect, "轻微抖动应滞回保持上一帧构图")
+    }
+
+    func testAngleAdviceSuppressedWhenExtreme() {
+        // 风景模式（目标 -10°）但手机俯拍 -107° → delta 97° → 抑制荒谬建议
+        XCTAssertEqual(AngleAdvisor.advice(for: .landscape, currentPitch: -107), "")
+    }
+}

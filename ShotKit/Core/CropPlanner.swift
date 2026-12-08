@@ -221,7 +221,8 @@ enum CropPlanner {
                            aspect: AspectRatio,
                            visible: CGRect,
                            analysisAspect: CGFloat,
-                           fillMultiplier: CGFloat = 1.0) -> ScoredComposition {
+                           fillMultiplier: CGFloat = 1.0,
+                           previous: ScoredComposition? = nil) -> ScoredComposition {
         let base = plan(analysis: analysis, mode: mode, aspect: aspect,
                         visible: visible, analysisAspect: analysisAspect,
                         fillMultiplier: fillMultiplier)
@@ -276,6 +277,21 @@ enum CropPlanner {
                     }
                 }
             }
+        }
+        // v74：候选滞回——新候选须明显优于上一帧（裕量 0.06）才切换，
+        // 消除近似候选间逐帧横跳（真机反馈：框忽上忽下）。
+        if let previous, let candidate = best,
+           candidate.score < previous.score + 0.06,
+           visible.contains(previous.plan.rect) {
+            let keep = CompositionScorer.evaluate(rect: previous.plan.rect,
+                                                  subject: subject,
+                                                  face: analysis.face,
+                                                  yaw: analysis.faceYaw,
+                                                  symmetry: analysis.symmetry,
+                                                  leadingLine: analysis.leadingLine,
+                                                  horizonRow: analysis.horizonRow,
+                                                  visible: visible)
+            return ScoredComposition(plan: previous.plan, score: keep.score, reasons: keep.reasons)
         }
         return best ?? ScoredComposition(plan: base, score: 1, reasons: [])
     }

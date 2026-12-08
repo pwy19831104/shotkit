@@ -18,6 +18,10 @@ enum AngleAdvisor {
         let target = targetPitch(for: mode)
         let delta = target - currentPitch
 
+        // v74：角度差过大说明场景模式假设与实际拍摄不符（如风景模式拍键盘特写），
+        // 抑制建议，避免「抬高 97°」这类荒谬引导（真机反馈）。
+        guard abs(delta) <= 30 else { return "" }
+
         if abs(delta) <= 8 {
             switch mode {
             case .food: return "俯拍 45° 到位，保持机位"

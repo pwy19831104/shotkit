@@ -73,7 +73,20 @@ final class CameraSession: NSObject, ObservableObject {
     @Published private(set) var maxZoom: CGFloat = 5
     @Published private(set) var analysisSize = CGSize(width: 1080, height: 1920)
     @Published private(set) var hud = CameraHUD()
-    @Published private(set) var isCapturing = false
+    @Published private(set) var isCapturing = false {
+        didSet {
+            // v74：拍摄看门狗——开始计时，结束取消（防回调永不到来卡死）。
+            if isCapturing {
+                DispatchQueue.main.async { [weak self] in self?.armCaptureWatchdog() }
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.captureWatchdog?.invalidate()
+                    self?.captureWatchdog = nil
+                }
+            }
+        }
+    }
+    private var captureWatchdog: Timer?
     @Published private(set) var captureCount = 0
     @Published var lastCapture: CapturedPhoto?
     @Published var lastError: String?
@@ -713,6 +726,18 @@ final class CameraSession: NSObject, ObservableObject {
         beginCapture(request)
     }
 
+    /// v74：拍摄看门狗——8 秒回调未到（如 48MP 包围曝光不支持）强制复位，防永久加载。
+    private func armCaptureWatchdog() {
+        captureWatchdog?.invalidate()
+        captureWatchdog = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false) { [weak self] _ in
+            guard let self, self.isCapturing else { return }
+            self.isCapturing = false
+            self.bracketTotal = 0
+            self.bracketPhotos = []
+            self.lastError = "拍摄超时，请重试"
+        }
+    }
+
     private func beginCapture(_ request: CaptureRequest) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -751,6 +776,13 @@ final class CameraSession: NSObject, ObservableObject {
             ])
         settings.photoQualityPrioritization = .quality
         settings.isLensStabilizationEnabled = true
+        // v74：包围曝光显式用 12MP 级尺寸——48MP 不支持包围曝光，
+        // 继承输出 48MP 上限会导致回调永不到来（真机卡快门）。
+        if let bracketDim = device?.activeFormat.supportedMaxPhotoDimensions
+            .filter({ $0.width <= 4032 })
+            .max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) {
+            settings.maxPhotoDimensions = bracketDim
+        }
         return settings
     }
 

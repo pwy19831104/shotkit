@@ -7,6 +7,7 @@ final class MasterDirector: ObservableObject {
         didSet {
             guard mode != oldValue else { return }
             aspect = mode.aspect
+            lastScoredPlan = nil
             stabilizer.reset()
             exposureMeter.reset()
             zoomAdvisor.reset()
@@ -29,6 +30,8 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var exposureReason: String?
     /// v53：评分制构图的获胜理由（「视线向右 · 右侧留白」等）。
     @Published private(set) var compositionReasons: [String] = []
+    /// v74：上一帧评分构图（候选滞回用，防横跳）。
+    private var lastScoredPlan: ScoredComposition?
     /// P2-9：拍摄端实时警告（遮挡/过曝启发式，专家报告建议在按下快门前提示）。
     @Published private(set) var captureWarnings: [String] = []
     /// v55：主体框跟踪器（ID 稳定 + 速度外推 + 大跳变切换，比简单 EMA 更强）。
@@ -220,14 +223,16 @@ final class MasterDirector: ObservableObject {
                                             aspect: aspect,
                                             visible: visible,
                                             analysisAspect: imageAspect,
-                                            fillMultiplier: preference.fillAdjustment)
+                                            fillMultiplier: preference.fillAdjustment,
+                                            previous: lastScoredPlan)
+        lastScoredPlan = scored
         var plan = scored.plan
         plan.rect = stabilizer.smoothCrop(plan.rect,
                                           aspect: aspect.value,
                                           visible: visible,
                                           analysisAspect: imageAspect)
         cropPlan = plan
-        compositionReasons = scored.reasons
+        if scored.reasons != compositionReasons { compositionReasons = scored.reasons }
         shotSize = plan.shotSize
 
         // 1.5 决定性瞬间：峰值检测 + 自动捕捉。
