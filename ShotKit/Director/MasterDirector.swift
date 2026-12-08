@@ -25,6 +25,8 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var viewportAspect: CGFloat = 9.0 / 19.5
     @Published private(set) var zoomTarget: CGFloat?
     @Published private(set) var exposureBias: Float = 0
+    /// C3：最近一次曝光决策的原因（「脸部提亮」「保住高光」等），拼入取景指导。
+    @Published private(set) var exposureReason: String?
 
     /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
     let preference: PreferenceLearner
@@ -72,7 +74,12 @@ final class MasterDirector: ObservableObject {
     /// 取景时的构图教学一行（「为什么这样构图」，与拍后点评同一套逻辑）。
     var liveCoachText: String {
         guard let analysis, let plan = cropPlan else { return "" }
-        return CompositionCoach.explain(analysis: analysis, plan: plan, mode: effectiveMode).first ?? ""
+        let coach = CompositionCoach.explain(analysis: analysis, plan: plan, mode: effectiveMode).first ?? ""
+        // C3：曝光决策说明拼入（大师在说为什么这样调光）。
+        if let reason = exposureReason {
+            return "\(reason) · \(coach)"
+        }
+        return coach
     }
 
     /// 当前帧对应的预览可见区域。
@@ -183,6 +190,7 @@ final class MasterDirector: ObservableObject {
                                               currentBias: exposureBias)
         if decision.changed {
             exposureBias = decision.bias
+            exposureReason = decision.reason
             onExposureRequest?(decision.bias)
         }
 

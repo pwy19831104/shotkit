@@ -49,7 +49,8 @@ enum PhotoProcessor {
                        fusion: FusionInputs? = nil,
                        mirrored: Bool = false,
                        mode: SceneMode = .auto,
-                       analysis: FrameAnalysis? = nil) -> UIImage? {
+                       analysis: FrameAnalysis? = nil,
+                       masterLUT: MasterLUT? = nil) -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
         let extent = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
         var ciImage = CIImage(cgImage: cgImage)
@@ -95,6 +96,11 @@ enum PhotoProcessor {
         }
 
         ciImage = applyLook(ciImage, look: look, mode: mode, analysis: analysis)
+
+        // B3：大师 LUT（专业色彩风格）——基础调色之后应用。
+        if let masterLUT {
+            ciImage = MasterLUT.apply(masterLUT.cube, to: ciImage) ?? ciImage
+        }
 
         guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
         return UIImage(cgImage: output, scale: 1, orientation: .up)

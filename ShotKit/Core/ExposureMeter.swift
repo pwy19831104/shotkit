@@ -33,9 +33,13 @@ struct ExposureMeter {
                 push -= (faceLuma - target - 0.10) * 1.4
                 reason = "脸部压暗"
             }
-        } else if analysis.brightness < 0.30 {
-            push += (0.30 - analysis.brightness) * 1.2
+        } else if analysis.brightness < target - 0.08 {
+            // B4：无脸场景向场景目标亮度收敛（不只救 <0.30 的极暗）。
+            push += (target - 0.08 - analysis.brightness) * 1.2
             reason = "整体提亮"
+        } else if analysis.brightness > target + 0.15 {
+            push -= (analysis.brightness - target - 0.15) * 1.0
+            reason = "整体压暗"
         }
 
         if analysis.highlightClipping > 0.04 {
