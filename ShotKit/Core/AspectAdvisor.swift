@@ -7,7 +7,12 @@ import CoreGraphics
 enum AspectAdvisor {
     static func advise(mode: SceneMode,
                        leadingLineStrength: CGFloat?,
-                       symmetry: CGFloat?) -> AspectRatio {
+                       symmetry: CGFloat?,
+                       subjectAspectRatio: CGFloat? = nil) -> AspectRatio {
+        // 高瘦主体（宽高比 < 0.6，如高楼）→ 极致竖幅（专家二轮 P1-5）。
+        if let subjectAspect = subjectAspectRatio, subjectAspect > 0, subjectAspect < 0.6 {
+            return .nineSixteen
+        }
         if let strength = leadingLineStrength, strength > 0.35, mode == .street {
             return .nineSixteen
         }

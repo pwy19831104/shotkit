@@ -190,10 +190,13 @@ final class MasterDirector: ObservableObject {
 
         let scene = mode == .auto ? Self.detect(analysis) : mode
         effectiveMode = scene
-        // v62：画幅决策（专家 P1-5）——场景特征驱动，在模式画幅基础上自适应。
+        // v62：画幅决策（专家 P1-5）——场景特征 + 主体形状驱动自适应。
+        let subjectRect = analysis.person ?? analysis.bodyPose?.extent ?? analysis.salient
+        let subjectAspect = subjectRect.map { $0.height > 0 ? $0.width / $0.height : nil } ?? nil
         aspect = AspectAdvisor.advise(mode: scene,
                                       leadingLineStrength: analysis.leadingLine?.strength,
-                                      symmetry: analysis.symmetry)
+                                      symmetry: analysis.symmetry,
+                                      subjectAspectRatio: subjectAspect)
 
         let imageAspect = analysis.imageAspect
         let visible = PreviewGeometry.visibleRect(videoAspect: imageAspect, viewAspect: viewportAspect)

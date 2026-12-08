@@ -102,6 +102,14 @@ enum CompositionScorer {
             ? (rect.width * rect.height) / (visible.width * visible.height) : 0
         total += min(areaRatio / 0.6, 1) * weights.cropLoss
 
-        return (min(total, 1), reasons)
+        // 8. 主体贴边惩罚（专家二轮 P1-4）：主体贴近裁切边缘减分（留呼吸空间）。
+        if rect.width > 0, rect.height > 0 {
+            let edgeMarginX = min(subject.minX - rect.minX, rect.maxX - subject.maxX) / rect.width
+            let edgeMarginY = min(subject.minY - rect.minY, rect.maxY - subject.maxY) / rect.height
+            let margin = min(edgeMarginX, edgeMarginY)
+            total -= max(0.08 - margin, 0) * 1.5
+        }
+
+        return (max(min(total, 1), 0), reasons)
     }
 }

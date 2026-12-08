@@ -238,3 +238,40 @@ final class WhiteBalanceClampTests: XCTestCase {
         XCTAssertEqual(SceneMode.street.whiteBalance.tint, 0, accuracy: 0.001)
     }
 }
+
+final class EdgeMarginPenaltyTests: XCTestCase {
+
+    func testSubjectTouchingEdgePenalized() {
+        // 主体贴边（margin≈0）→ 候选分被压低；有呼吸空间的候选更高
+        let face = CGRect(x: 0.0, y: 0.2, width: 0.3, height: 0.4)  // 贴左缘
+        let touching = CompositionScorer.evaluate(rect: CGRect(x: 0.0, y: 0.1, width: 0.6, height: 0.8),
+                                                  subject: face, face: face, yaw: nil,
+                                                  symmetry: nil, leadingLine: nil,
+                                                  horizonRow: nil, visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let roomy = CompositionScorer.evaluate(rect: CGRect(x: -0.1, y: 0.1, width: 0.6, height: 0.8),
+                                               subject: face, face: face, yaw: nil,
+                                               symmetry: nil, leadingLine: nil,
+                                               horizonRow: nil, visible: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertGreaterThan(roomy.score, touching.score, "有呼吸空间的构图应得分更高")
+    }
+}
+
+final class AspectSubjectShapeTests: XCTestCase {
+
+    func testTallSubjectPrefersNineSixteen() {
+        // 高瘦主体（高楼，宽高比 0.4）→ 极致竖幅
+        let advised = AspectAdvisor.advise(mode: .street,
+                                           leadingLineStrength: nil,
+                                           symmetry: nil,
+                                           subjectAspectRatio: 0.4)
+        XCTAssertEqual(advised, .nineSixteen)
+    }
+
+    func testWideSubjectFallsBack() {
+        let advised = AspectAdvisor.advise(mode: .street,
+                                           leadingLineStrength: nil,
+                                           symmetry: nil,
+                                           subjectAspectRatio: 1.2)
+        XCTAssertEqual(advised, .fourFive)
+    }
+}
