@@ -11,6 +11,7 @@
 		01AFE70770DD0817317682BC /* AnalysisThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51DA57062E83897D1EF3D2B /* AnalysisThrottle.swift */; };
 		0A8762C150B31D3AFF0A01DE /* TrackingGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30ABA8143332EA9D5A998748 /* TrackingGate.swift */; };
 		0EEBD1D4FB58D051E9D44956 /* BoxTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F956F1577B8D81EC77BCE144 /* BoxTrackerTests.swift */; };
+		0F6B9B40081A101406B565F6 /* CompositionScorerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D351A8BCAFF93879F6C856 /* CompositionScorerTests.swift */; };
 		10FC776E7B13BBA361449077 /* VariantRendering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64447D862EF81059014E9495 /* VariantRendering.swift */; };
 		1123B47594AD9405B9AF0B14 /* CameraPolicyRotationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE68D26B4DCDEE24ABABD9F /* CameraPolicyRotationTests.swift */; };
 		1291DC21A80E1967D5D535A6 /* CompositionCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1447918974CC8744D6603068 /* CompositionCoach.swift */; };
@@ -83,6 +84,7 @@
 		D1105B063ECC77D43672E793 /* CameraSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA3677266CE2539FB7E5370 /* CameraSmokeTests.swift */; };
 		D69B70D9E30AB43FA0466941 /* ExposureLockPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B68AA4FC69CC0C46316D3E2 /* ExposureLockPolicyTests.swift */; };
 		D91A5B733FDFD12F2F0855B8 /* ExposureLockPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B55E130DF3AB0C8FB01E076 /* ExposureLockPolicy.swift */; };
+		DE31282AAE57B6CE71396B53 /* CompositionScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DABD67C011AB8DF3B846EF50 /* CompositionScorer.swift */; };
 		DEAF024361DCBC68A9DC30AE /* CubeLUT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9718A935E905B1FB6A3206 /* CubeLUT.swift */; };
 		DFBF8B47AA1137EA6AE7A3F9 /* BodyPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */; };
 		E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */; };
@@ -142,6 +144,7 @@
 		460D5E5B37E0FE84699A6D12 /* PhotoProcessorNormalizedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoProcessorNormalizedTests.swift; sourceTree = "<group>"; };
 		480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MomentDetector.swift; sourceTree = "<group>"; };
 		486438A55311BBB462EC046D /* ToneMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneMapping.swift; sourceTree = "<group>"; };
+		49D351A8BCAFF93879F6C856 /* CompositionScorerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionScorerTests.swift; sourceTree = "<group>"; };
 		4A11360F5CAFFABA8071C31F /* MasterLUT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterLUT.swift; sourceTree = "<group>"; };
 		4ADB9EA619EEB4D577884466 /* CoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreTests.swift; sourceTree = "<group>"; };
 		505EE593C8D957CB933DEE4B /* DeviceProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProfileTests.swift; sourceTree = "<group>"; };
@@ -191,6 +194,7 @@
 		D33FDF57CC61E49241DC73AB /* FrameAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameAnalysis.swift; sourceTree = "<group>"; };
 		D51DA57062E83897D1EF3D2B /* AnalysisThrottle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisThrottle.swift; sourceTree = "<group>"; };
 		D6EBD32C6A7B7889D6346CFE /* ExposureMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureMeter.swift; sourceTree = "<group>"; };
+		DABD67C011AB8DF3B846EF50 /* CompositionScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionScorer.swift; sourceTree = "<group>"; };
 		DCE41F66572B12BB8A1D97B9 /* FaceOcclusionTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceOcclusionTracker.swift; sourceTree = "<group>"; };
 		DF4586172907488D1593799A /* CropMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropMapperTests.swift; sourceTree = "<group>"; };
 		E2465C7445A2578D8C761EF8 /* ExpressionSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpressionSignal.swift; sourceTree = "<group>"; };
@@ -240,6 +244,7 @@
 				1447918974CC8744D6603068 /* CompositionCoach.swift */,
 				5C7BA1310EA3B5816B634635 /* CompositionLibrary.swift */,
 				CACCBA587203E45530589BD2 /* CompositionRules.swift */,
+				DABD67C011AB8DF3B846EF50 /* CompositionScorer.swift */,
 				82162ED07A703ACD7AB2124B /* CropMapper.swift */,
 				3F8BDE8C132626D21363CA6F /* CropPlanner.swift */,
 				2F4E154B3539B1DD2DF481E0 /* CropVariant.swift */,
@@ -300,6 +305,7 @@
 				113152E71A75D52E618F888A /* AlgorithmTests.swift */,
 				F956F1577B8D81EC77BCE144 /* BoxTrackerTests.swift */,
 				EFE68D26B4DCDEE24ABABD9F /* CameraPolicyRotationTests.swift */,
+				49D351A8BCAFF93879F6C856 /* CompositionScorerTests.swift */,
 				4ADB9EA619EEB4D577884466 /* CoreTests.swift */,
 				DF4586172907488D1593799A /* CropMapperTests.swift */,
 				A2BA397F1FB1878A69C6CDDF /* CropPlannerConservativeCropTests.swift */,
@@ -502,6 +508,7 @@
 				512DF0FC23F93F4B9179A768 /* AlgorithmTests.swift in Sources */,
 				0EEBD1D4FB58D051E9D44956 /* BoxTrackerTests.swift in Sources */,
 				1123B47594AD9405B9AF0B14 /* CameraPolicyRotationTests.swift in Sources */,
+				0F6B9B40081A101406B565F6 /* CompositionScorerTests.swift in Sources */,
 				7C452508DE08AA946D29149D /* CoreTests.swift in Sources */,
 				E935995E7E25415E8BD1F8E8 /* CropMapperTests.swift in Sources */,
 				6907E4E0A5E199411073B5EE /* CropPlannerConservativeCropTests.swift in Sources */,
@@ -542,6 +549,7 @@
 				1291DC21A80E1967D5D535A6 /* CompositionCoach.swift in Sources */,
 				ECFC047B8EC55CFD20E61E9E /* CompositionLibrary.swift in Sources */,
 				2898091D7AAF1BC1B30EEE00 /* CompositionRules.swift in Sources */,
+				DE31282AAE57B6CE71396B53 /* CompositionScorer.swift in Sources */,
 				59E29AAE2CC618995A65F450 /* CropMapper.swift in Sources */,
 				F0D0733983B8BAB614A32DA6 /* CropPlanner.swift in Sources */,
 				29EE5598EE7284E12CE9AF05 /* CropVariant.swift in Sources */,

@@ -27,6 +27,8 @@ final class MasterDirector: ObservableObject {
     @Published private(set) var exposureBias: Float = 0
     /// C3：最近一次曝光决策的原因（「脸部提亮」「保住高光」等），拼入取景指导。
     @Published private(set) var exposureReason: String?
+    /// v53：评分制构图的获胜理由（「视线向右 · 右侧留白」等）。
+    @Published private(set) var compositionReasons: [String] = []
 
     /// 构图偏好学习：用户选过什么构图，就慢慢往哪个方向调。
     let preference: PreferenceLearner
@@ -74,7 +76,11 @@ final class MasterDirector: ObservableObject {
     /// 取景时的构图教学一行（「为什么这样构图」，与拍后点评同一套逻辑）。
     var liveCoachText: String {
         guard let analysis, let plan = cropPlan else { return "" }
-        let coach = CompositionCoach.explain(analysis: analysis, plan: plan, mode: effectiveMode).first ?? ""
+        var coach = CompositionCoach.explain(analysis: analysis, plan: plan, mode: effectiveMode).first ?? ""
+        // v53：评分制构图获胜理由优先展示。
+        if let first = compositionReasons.first {
+            coach = "\(first) · \(coach)"
+        }
         // C3：曝光决策说明拼入（大师在说为什么这样调光）。
         if let reason = exposureReason {
             return "\(reason) · \(coach)"
@@ -155,17 +161,20 @@ final class MasterDirector: ObservableObject {
         let visible = PreviewGeometry.visibleRect(videoAspect: imageAspect, viewAspect: viewportAspect)
 
         // 2. 景别 + 裁切，再平滑裁切框（保证成片比例不变形）。
-        var plan = CropPlanner.plan(analysis: effective,
-                                    mode: scene,
-                                    aspect: aspect,
-                                    visible: visible,
-                                    analysisAspect: imageAspect,
-                                    fillMultiplier: preference.fillAdjustment)
+        // v53：评分制构图——多因素能量函数选最优（取代单一规则链）。
+        let scored = CropPlanner.scoredPlan(analysis: effective,
+                                            mode: scene,
+                                            aspect: aspect,
+                                            visible: visible,
+                                            analysisAspect: imageAspect,
+                                            fillMultiplier: preference.fillAdjustment)
+        var plan = scored.plan
         plan.rect = stabilizer.smoothCrop(plan.rect,
                                           aspect: aspect.value,
                                           visible: visible,
                                           analysisAspect: imageAspect)
         cropPlan = plan
+        compositionReasons = scored.reasons
         shotSize = plan.shotSize
 
         // 1.5 决定性瞬间：峰值检测 + 自动捕捉。

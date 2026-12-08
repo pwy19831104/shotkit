@@ -215,6 +215,62 @@ enum CropPlanner {
     }
 
     /// 没有主体时，按画幅居中裁切；有地平线时放到上/下三分线。
+    /// v53：评分制构图——以确定性 plan 为基准，候选锚点×填充变体评分选最优。
+    static func scoredPlan(analysis: FrameAnalysis,
+                           mode: SceneMode,
+                           aspect: AspectRatio,
+                           visible: CGRect,
+                           analysisAspect: CGFloat,
+                           fillMultiplier: CGFloat = 1.0) -> ScoredComposition {
+        let base = plan(analysis: analysis, mode: mode, aspect: aspect,
+                        visible: visible, analysisAspect: analysisAspect,
+                        fillMultiplier: fillMultiplier)
+
+        let subject = analysis.face
+            ?? analysis.person
+            ?? analysis.bodyPose?.extent
+            ?? analysis.salient
+        guard let subject, subject.width > 0.01, subject.height > 0.01 else {
+            return ScoredComposition(plan: base, score: 1, reasons: [])
+        }
+
+        var anchors: [CGFloat] = [0.382, 0.5, 0.618]
+        if let yaw = analysis.faceYaw, abs(yaw) > 0.22 {
+            anchors.insert(yaw > 0 ? 0.382 : 0.618, at: 0)
+        }
+        let fills: [CGFloat] = [0.9, 1.0, 1.1]
+
+        var best: ScoredComposition?
+        for fill in fills {
+            let size = CGSize(width: base.rect.width * fill, height: base.rect.height * fill)
+            guard size.width <= visible.width, size.height <= visible.height else { continue }
+            for anchor in anchors {
+                var originX = subject.midX - anchor * size.width
+                originX = min(max(originX, visible.minX), visible.maxX - size.width)
+                var originY = base.rect.minY
+                originY = min(max(originY, visible.minY), visible.maxY - size.height)
+                let rect = CGRect(x: originX, y: originY, width: size.width, height: size.height)
+                guard visible.contains(rect) else { continue }
+
+                let evaluation = CompositionScorer.evaluate(rect: rect,
+                                                            subject: subject,
+                                                            face: analysis.face,
+                                                            yaw: analysis.faceYaw,
+                                                            symmetry: analysis.symmetry,
+                                                            leadingLine: analysis.leadingLine,
+                                                            visible: visible)
+                if best == nil || evaluation.score > best!.score {
+                    var candidate = base
+                    candidate.rect = rect
+                    best = ScoredComposition(plan: candidate,
+                                             score: evaluation.score,
+                                             reasons: evaluation.reasons)
+                }
+            }
+        }
+        return best ?? ScoredComposition(plan: base, score: 1, reasons: [])
+    }
+
     static func centerCrop(aspect: CGFloat,
                            visible: CGRect,
                            analysisAspect: CGFloat,
