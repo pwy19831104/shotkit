@@ -275,3 +275,46 @@ final class AspectSubjectShapeTests: XCTestCase {
         XCTAssertEqual(advised, .fourFive)
     }
 }
+
+final class ReflectionSuppressorTests: XCTestCase {
+
+    func testApplyProducesImage() {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64),
+                                               format: format)
+        let image = renderer.image { context in
+            UIColor(white: 0.5, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            UIColor(white: 0.95, alpha: 1).setFill()
+            context.fill(CGRect(x: 20, y: 20, width: 10, height: 10))  // 反射灯斑
+        }
+        guard let ciImage = CIImage(image: image) else {
+            return XCTFail("无法构造 CIImage")
+        }
+        let output = ReflectionSuppressor.apply(image: ciImage)
+        XCTAssertNotNil(output)
+        XCTAssertEqual(output?.extent.width, 64)
+        XCTAssertEqual(output?.extent.height, 64)
+    }
+
+    func testStrengthBlendsTowardOriginal() {
+        // strength 0 → 原图；strength 1 → 压高光版（两者输出应不同）
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32),
+                                               format: format)
+        let image = renderer.image { context in
+            UIColor(white: 0.6, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        }
+        guard let ciImage = CIImage(image: image) else {
+            return XCTFail("无法构造 CIImage")
+        }
+        let zero = ReflectionSuppressor.apply(image: ciImage, strength: 0)
+        let full = ReflectionSuppressor.apply(image: ciImage, strength: 1)
+        XCTAssertNotNil(zero)
+        XCTAssertNotNil(full)
+        XCTAssertNotEqual(zero, full, "不同强度的柔化输出应不同")
+    }
+}

@@ -181,7 +181,7 @@ final class MasterDirector: ObservableObject {
         }
         if ReflectionHeuristic.shouldWarn(highlightClipping: effective.highlightClipping,
                                           brightness: effective.brightness) {
-            warnings.append("可能玻璃反光，建议贴近玻璃或改变角度")
+            warnings.append("可能玻璃反光，建议贴近玻璃、改变角度或加偏振镜")
         }
         captureWarnings = warnings
 

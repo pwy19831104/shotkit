@@ -113,6 +113,13 @@ enum PhotoProcessor {
             ciImage = MasterLUT.apply(masterLUT.cube, to: ciImage) ?? ciImage
         }
 
+        // P2-9：受控反射柔化（反射嫌疑时柔和压高光，不硬修——偏振模拟保守版）。
+        if let analysis,
+           ReflectionHeuristic.shouldWarn(highlightClipping: analysis.highlightClipping,
+                                          brightness: analysis.brightness) {
+            ciImage = ReflectionSuppressor.apply(image: ciImage) ?? ciImage
+        }
+
         guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
         return UIImage(cgImage: output, scale: 1, orientation: .up)
     }
