@@ -33,14 +33,15 @@ final class ToneMappingTests: XCTestCase {
     }
 
     func testBlownHighlightsFullRecovery() {
-        let decision = ToneMapping.decide(.init(shadowFraction: 0.2, highlightFraction: 0.10))
+        // 仅高光爆（暗部少）→ 全压；若暗部也多则触发大光比豁免
+        let decision = ToneMapping.decide(.init(shadowFraction: 0.05, highlightFraction: 0.10))
         XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
     }
 
     func testMidRanges() {
-        let decision = ToneMapping.decide(.init(shadowFraction: 0.25, highlightFraction: 0.05))
+        let decision = ToneMapping.decide(.init(shadowFraction: 0.25, highlightFraction: 0.02))
         XCTAssertEqual(decision.shadowAmount, 0.35, accuracy: 0.001)
-        XCTAssertEqual(decision.highlightAmount, 0.95, accuracy: 0.001)
+        XCTAssertEqual(decision.highlightAmount, 0.85, accuracy: 0.001)
     }
 }
 
@@ -83,5 +84,42 @@ final class AngleAdvisorTests: XCTestCase {
         let advice = AngleAdvisor.advice(for: .portrait, currentPitch: 20)
         XCTAssertTrue(advice.contains("抬高"))
         XCTAssertTrue(advice.contains("20"))
+    }
+}
+
+final class FusionQualityTests: XCTestCase {
+
+    func testAcceptableFusionPasses() {
+        let verdict = FusionQuality.assess(fusedMean: 0.52, originalMean: 0.5)
+        XCTAssertTrue(verdict.acceptable)
+        XCTAssertNil(verdict.reason)
+    }
+
+    func testBrightnessJumpRejected() {
+        let verdict = FusionQuality.assess(fusedMean: 0.8, originalMean: 0.5)
+        XCTAssertFalse(verdict.acceptable)
+        XCTAssertNotNil(verdict.reason)
+    }
+
+    func testBoundaryAtThreshold() {
+        let verdict = FusionQuality.assess(fusedMean: 0.75, originalMean: 0.5)  // Δ=0.25 边界
+        XCTAssertTrue(verdict.acceptable)
+        let rejected = FusionQuality.assess(fusedMean: 0.76, originalMean: 0.5)
+        XCTAssertFalse(rejected.acceptable)
+    }
+}
+
+final class ZonalExposureTests: XCTestCase {
+
+    func testHighDynamicRangeExemptsHighlights() {
+        // P0-3：隔窗大光比（shadow>15% 且 highlight>3%）→ 高光豁免
+        let decision = ToneMapping.decide(.init(shadowFraction: 0.2, highlightFraction: 0.05))
+        XCTAssertEqual(decision.highlightAmount, 0.5, accuracy: 0.001)
+    }
+
+    func testNormalSceneKeepsHighlightRecovery() {
+        // 普通场景（仅高光爆）→ 正常压高光
+        let decision = ToneMapping.decide(.init(shadowFraction: 0.05, highlightFraction: 0.10))
+        XCTAssertEqual(decision.highlightAmount, 1.0, accuracy: 0.001)
     }
 }

@@ -19,6 +19,10 @@ enum ToneMapping {
     }
 
     static func decide(_ input: Input) -> Decision {
+        // P0-3：大光比场景（隔窗：shadow>15% 且 highlight>3%）高光豁免——
+        // 天空/发光屏超亮区不压暗（避免死灰），只提阴影保窗外/室内两端。
+        let isHighDynamicRange = input.shadowFraction > 0.15 && input.highlightFraction > 0.03
+
         let shadowAmount: CGFloat
         switch input.shadowFraction {
         case ...0.15: shadowAmount = 0.20     // 暗部少：轻微提
@@ -27,10 +31,14 @@ enum ToneMapping {
         }
 
         let highlightAmount: CGFloat
-        switch input.highlightFraction {
-        case ...0.02: highlightAmount = 0.85  // 高光正常：轻微压
-        case 0.02...0.08: highlightAmount = 0.95
-        default: highlightAmount = 1.0        // 高光爆：全压
+        if isHighDynamicRange {
+            highlightAmount = 0.5             // 大光比高光豁免
+        } else {
+            switch input.highlightFraction {
+            case ...0.02: highlightAmount = 0.85  // 高光正常：轻微压
+            case 0.02...0.08: highlightAmount = 0.95
+            default: highlightAmount = 1.0        // 高光爆：全压
+            }
         }
 
         return Decision(shadowAmount: shadowAmount, highlightAmount: highlightAmount)

@@ -66,7 +66,12 @@ enum PhotoProcessor {
            let darkImage = CIImage(image: fusion.dark),
            let brightImage = CIImage(image: fusion.bright),
            let fused = ExposureFusion.fuse(dark: darkImage, mid: ciImage, bright: brightImage) {
-            ciImage = fused
+            // P0-1：融合质量门控——亮度突变判定异常回退原图。
+            let verdict = FusionQuality.assess(fusedMean: averageLuma(of: fused),
+                                               originalMean: averageLuma(of: ciImage))
+            if verdict.acceptable {
+                ciImage = fused
+            }
         }
 
         if let crop, crop.width > 0.02, crop.height > 0.02 {
