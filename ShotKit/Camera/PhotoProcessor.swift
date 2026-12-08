@@ -154,6 +154,8 @@ enum PhotoProcessor {
         let wb = mode.whiteBalance
         let luma = averageLuma(of: image)
         let sharpen = AdaptiveSharpness.intensity(forLuma: luma)
+        // v63：低对比增强（专家二轮 P0-3）——雾灰场景提升通透度。
+        let lowContrast = (analysis?.contrast ?? 0.2) < 0.15
 
         var output = image
         switch look {
@@ -165,7 +167,7 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CIColorControls", parameters: [
                 kCIInputSaturationKey: 1.05,
-                kCIInputContrastKey: 1.03,
+                kCIInputContrastKey: lowContrast ? 1.10 : 1.03,
                 kCIInputBrightnessKey: 0.004
             ])
             output = output.applyingFilter("CITemperatureAndTint", parameters: [

@@ -203,3 +203,38 @@ final class AspectAdvisorTests: XCTestCase {
                                             symmetry: nil), .fourFive)
     }
 }
+
+final class ReflectionHeuristicTests: XCTestCase {
+
+    func testMidSceneWithSpotsSuspected() {
+        // 中等亮度 + 高光块 → 反射嫌疑（顶灯/球灯）
+        XCTAssertTrue(ReflectionHeuristic.shouldWarn(highlightClipping: 0.05, brightness: 0.6))
+    }
+
+    func testBrightSkyNoReflection() {
+        // 高光裁剪高但亮度也高（整体过曝）→ 非反射
+        XCTAssertFalse(ReflectionHeuristic.shouldWarn(highlightClipping: 0.1, brightness: 0.9))
+    }
+
+    func testNormalSceneNoWarn() {
+        XCTAssertFalse(ReflectionHeuristic.shouldWarn(highlightClipping: 0.01, brightness: 0.5))
+    }
+}
+
+final class WhiteBalanceClampTests: XCTestCase {
+
+    func testFoodTemperatureClamped() {
+        // food 7200K → clamp 6700K（防全局暖黄罩）
+        XCTAssertEqual(SceneMode.food.whiteBalance.temperature, 6700, accuracy: 0.001)
+    }
+
+    func testFoodTintClamped() {
+        // food tint 6 → clamp 4
+        XCTAssertEqual(SceneMode.food.whiteBalance.tint, 4, accuracy: 0.001)
+    }
+
+    func testStreetUnchanged() {
+        XCTAssertEqual(SceneMode.street.whiteBalance.temperature, 6650, accuracy: 0.001)
+        XCTAssertEqual(SceneMode.street.whiteBalance.tint, 0, accuracy: 0.001)
+    }
+}

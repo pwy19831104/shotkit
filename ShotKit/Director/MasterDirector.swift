@@ -179,6 +179,10 @@ final class MasterDirector: ObservableObject {
         if effective.highlightClipping > 0.06 {
             warnings.append("高光过曝，点按亮处降低曝光")
         }
+        if ReflectionHeuristic.shouldWarn(highlightClipping: effective.highlightClipping,
+                                          brightness: effective.brightness) {
+            warnings.append("可能玻璃反光，建议贴近玻璃或改变角度")
+        }
         captureWarnings = warnings
 
         self.analysis = analysis
