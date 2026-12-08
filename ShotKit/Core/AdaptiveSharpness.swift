@@ -8,6 +8,12 @@ enum AdaptiveSharpness {
     static let fullIntensity: CGFloat = 0.52
     static let lowLightIntensity: CGFloat = 0.35
 
+    /// v70：USM 半径随分辨率缩放——固定 1.2px 在 4000px+ 图上几乎不可见。
+    /// 基准 1.2px @ 短边 2400，线性缩放，clamp 1.2...4.0。
+    static func radius(forShortEdge edge: CGFloat) -> CGFloat {
+        min(max(edge / 2400 * 1.2, 1.2), 4.0)
+    }
+
     /// 亮度 luma (0...1) → USM 强度。0.25 以下弱锐化，0.5 以上满锐化，中间线性。
     static func intensity(forLuma luma: CGFloat) -> CGFloat {
         switch luma {

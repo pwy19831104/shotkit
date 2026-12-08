@@ -28,14 +28,54 @@ enum ExposureFusion {
         analysis != nil
     }
 
-    /// 全流程：配准 + 融合。
+    /// 全流程：配准 + 对齐残差门控 + 融合。
     static func fuse(dark: CIImage, mid: CIImage, bright: CIImage) -> CIImage? {
         let alignedDark = align(dark, to: mid)
         let alignedBright = align(bright, to: mid)
+        // v70：对齐残差门控——错位融合 = 低通软化（均值门控查不出），回退基准单帧。
+        // 同一窗口（mid.extent）采样，避免各自 extent 归一化抹掉错位。
+        if let midLuma = downsampleLuma(mid, in: mid.extent) {
+            if let darkLuma = downsampleLuma(alignedDark, in: mid.extent),
+               let r = FusionQuality.alignmentResidual(a: darkLuma, b: midLuma), r > 0.30 {
+                return nil
+            }
+            if let brightLuma = downsampleLuma(alignedBright, in: mid.extent),
+               let r = FusionQuality.alignmentResidual(a: brightLuma, b: midLuma), r > 0.30 {
+                return nil
+            }
+        }
         return blendExposures(alignedDark: alignedDark,
                               mid: mid,
                               alignedBright: alignedBright,
                               extent: mid.extent)
+    }
+
+    private static let samplingContext = CIContext(options: [.cacheIntermediates: false])
+
+    /// 固定窗口 32×32 降采样亮度序列（对齐残差用）。
+    private static func downsampleLuma(_ image: CIImage, in extent: CGRect) -> [CGFloat]? {
+        let side = 32
+        let scale = CGFloat(side) / max(extent.width, extent.height)
+        guard scale > 0, extent.width > 1, extent.height > 1 else { return nil }
+        let cropped = image.cropped(to: extent)
+        let small = cropped.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let smallExtent = CGRect(x: extent.minX * scale, y: extent.minY * scale,
+                                 width: extent.width * scale, height: extent.height * scale)
+        guard let cg = samplingContext.createCGImage(small, from: smallExtent) else { return nil }
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: &pixels, width: side, height: side,
+                                  bitsPerComponent: 8, bytesPerRow: side * 4,
+                                  space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var out: [CGFloat] = []
+        out.reserveCapacity(side * side)
+        for i in 0..<(side * side) {
+            let o = i * 4
+            out.append((0.299 * CGFloat(pixels[o]) + 0.587 * CGFloat(pixels[o + 1]) + 0.114 * CGFloat(pixels[o + 2])) / 255)
+        }
+        return out
     }
 
     /// 纯融合（两张交替帧已完成配准）。抽出这一层是为了可单测。

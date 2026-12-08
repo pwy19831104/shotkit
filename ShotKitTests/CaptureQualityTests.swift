@@ -1,0 +1,70 @@
+import XCTest
+import CoreGraphics
+@testable import ShotKit
+
+/// v70 清晰度结构性修复验证：质量策略 / 对齐残差 / 自适应半径。
+final class CaptureQualityStrategyTests: XCTestCase {
+
+    func testBrightCleanScenePrefersSingleShot() {
+        XCTAssertTrue(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.6, shadowClipping: 0.05, highlightClipping: 0.02))
+    }
+
+    func testDarkScenePrefersBracket() {
+        XCTAssertFalse(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.2, shadowClipping: 0.4, highlightClipping: 0.01))
+    }
+
+    func testHeavyShadowPrefersBracket() {
+        // 亮度够但暗部重（隔窗大光比）→ 三连拍保两端
+        XCTAssertFalse(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.5, shadowClipping: 0.2, highlightClipping: 0.02))
+    }
+
+    func testBlownHighlightsPrefersBracket() {
+        XCTAssertFalse(CaptureQualityStrategy.preferHighResSingleShot(
+            brightness: 0.6, shadowClipping: 0.05, highlightClipping: 0.1))
+    }
+}
+
+final class AlignmentResidualTests: XCTestCase {
+
+    func testIdenticalArraysZeroResidual() {
+        let a: [CGFloat] = [0.2, 0.5, 0.8, 0.4, 0.6, 0.3]
+        XCTAssertEqual(FusionQuality.alignmentResidual(a: a, b: a) ?? -1, 0, accuracy: 0.0001)
+    }
+
+    func testPureExposureGainNormalizesAway() {
+        // ±1EV 曝光差 = 纯增益 → 归一化后残差 0（不误杀正常融合）
+        let a: [CGFloat] = [0.2, 0.5, 0.8, 0.4]
+        let b = a.map { $0 * 1.4 }
+        XCTAssertEqual(FusionQuality.alignmentResidual(a: a, b: b) ?? -1, 0, accuracy: 0.0001)
+    }
+
+    func testShiftedPatternLargeResidual() {
+        // 半周期错位条纹 → 归一化 MAD 1.2 ≫ 0.30（错位被检出）
+        let a: [CGFloat] = (0..<64).map { $0 % 8 < 4 ? 0.2 : 0.8 }
+        let b: [CGFloat] = (0..<64).map { ($0 + 4) % 8 < 4 ? 0.2 : 0.8 }
+        let r = FusionQuality.alignmentResidual(a: a, b: b) ?? 0
+        XCTAssertGreaterThan(r, 0.30)
+    }
+
+    func testInvalidInputsReturnNil() {
+        XCTAssertNil(FusionQuality.alignmentResidual(a: [], b: []))
+        XCTAssertNil(FusionQuality.alignmentResidual(a: [0.5], b: [0.5, 0.5]))
+        XCTAssertNil(FusionQuality.alignmentResidual(a: [0.001, 0.002], b: [0.001, 0.002]))
+    }
+}
+
+final class AdaptiveRadiusTests: XCTestCase {
+
+    func testRadiusScalesWithResolution() {
+        XCTAssertEqual(AdaptiveSharpness.radius(forShortEdge: 2400), 1.2, accuracy: 0.001)
+        XCTAssertEqual(AdaptiveSharpness.radius(forShortEdge: 4800), 2.4, accuracy: 0.001)
+    }
+
+    func testRadiusClamped() {
+        XCTAssertEqual(AdaptiveSharpness.radius(forShortEdge: 8064), 4.0, accuracy: 0.001)
+        XCTAssertEqual(AdaptiveSharpness.radius(forShortEdge: 1000), 1.2, accuracy: 0.001)
+    }
+}

@@ -36,6 +36,8 @@ enum LookPreset: String, CaseIterable, Identifiable, Codable {
 enum PhotoProcessor {
     private static let context = CIContext(options: [
         .cacheIntermediates: false,
+        // v70：16bit 半精度工作格式——十几道滤镜链的 8bit 量化累积损耗细节/层次。
+        .workingFormat: CIFormat.RGBAh,
         // P1-6：统一色彩空间声明（专家建议——统一输入/输出色彩空间与 ICC）。
         .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any,
         .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any
@@ -287,8 +289,10 @@ enum PhotoProcessor {
 
         // v58：统一锐化 + 边缘感知抑制（专家报告 P0-2：强边缘防 halo 白边）。
         if sharpen > 0.01 {
+            // v70：USM 半径随分辨率缩放（固定 1.2px 在大图上几乎不可见）。
+            let usmRadius = AdaptiveSharpness.radius(forShortEdge: min(image.extent.width, image.extent.height))
             let sharpened = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.2,
+                kCIInputRadiusKey: usmRadius,
                 kCIInputIntensityKey: sharpen
             ])
             output = EdgeAwareSharpening.apply(unsharpened: output,

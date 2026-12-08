@@ -804,7 +804,7 @@ final class CameraSession: NSObject, ObservableObject {
                     subjectFill = 0
                 }
                 ShotStats.shared.recordMetrics(CaptureMetrics(
-                    version: "v67",
+                    version: "v70",
                     reflectionSuspicion: Double(ReflectionHeuristic.suspicion(
                         highlightClipping: analysis.highlightClipping,
                         brightness: analysis.brightness)),

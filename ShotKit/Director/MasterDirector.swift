@@ -76,6 +76,12 @@ final class MasterDirector: ObservableObject {
                                          thermal: ProcessInfo.processInfo.thermalState) else {
             return false
         }
+        // v70：好光 → 48MP 单拍（分辨率优先）；暗光/大光比才三连拍（降噪优先）。
+        if CaptureQualityStrategy.preferHighResSingleShot(brightness: analysis.brightness,
+                                                          shadowClipping: analysis.shadowClipping,
+                                                          highlightClipping: analysis.highlightClipping) {
+            return false
+        }
         return ExposureFusion.shouldBracket(analysis, mode: effectiveMode)
     }
 
