@@ -199,7 +199,16 @@ enum PhotoProcessor {
         // v72：亮场景（luma≥0.6）不 boost 对比度——避免把已亮画面推爆（真机图2）。
         let lowContrast = (analysis?.contrast ?? 0.2) < 0.15 && luma < 0.6
 
+        // v73：阴影感知降噪（提暗前压制）——亮墙+暗钢琴场景平均亮度不低但暗部噪点重，
+        // 旧逻辑只看平均亮度漏掉这类（真机图3 暗部颗粒）。
         var output = image
+        if let noiseLevel = NoiseReductionPlan.noiseLevel(luma: luma,
+                                                          shadowFraction: analysis?.shadowClipping ?? 0.2) {
+            output = output.applyingFilter("CINoiseReduction", parameters: [
+                "inputNoiseLevel": noiseLevel,
+                kCIInputSharpnessKey: 0.4
+            ])
+        }
         switch look {
         case .natural:
             output = output.applyingFilter("CIHighlightShadowAdjust", parameters: [
@@ -281,13 +290,6 @@ enum PhotoProcessor {
         }
 
         // v62 P1-6：低亮度噪声感知降噪（与锐化联合调参——先降噪后锐化）。
-        if luma < 0.25 {
-            output = output.applyingFilter("CINoiseReduction", parameters: [
-                "inputNoiseLevel": 0.05,
-                kCIInputSharpnessKey: 0.4
-            ])
-        }
-
         // v58：统一锐化 + 边缘感知抑制（专家报告 P0-2：强边缘防 halo 白边）。
         if sharpen > 0.01 {
             // v70：USM 半径随分辨率缩放（固定 1.2px 在大图上几乎不可见）。

@@ -29,6 +29,8 @@
 		321232B7A4F867073E06D485 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6010B9BE9B7254E84CD8CF /* CameraPreview.swift */; };
 		32EC2F923FEAFF4691EB26F5 /* DiagnosticsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87A684EE095264BA3390887 /* DiagnosticsScreen.swift */; };
 		33AFEF4AB1416A939FA58835 /* FrameAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33FDF57CC61E49241DC73AB /* FrameAnalysis.swift */; };
+		390E914BDE870A2CC3930448 /* NoiseReductionPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B658CD8F3306A62F31775D5A /* NoiseReductionPlanTests.swift */; };
+		3AE93EEB4EF04AF73BF9B803 /* NoiseReductionPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B48F2BAE882684BCFF8B2338 /* NoiseReductionPlan.swift */; };
 		3BD90C703E852E75374D0984 /* PreferenceLearner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FF392431F6453FBE8677E6 /* PreferenceLearner.swift */; };
 		3D2607179396CC069B9E46B0 /* BatchEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */; };
 		3E8380A0F0A467F63FA14352 /* BatchProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA34411B77F65AF24DEF382 /* BatchProcessor.swift */; };
@@ -142,7 +144,7 @@
 		1F46B6E28912A510B7A67D26 /* AngleAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngleAdvisor.swift; sourceTree = "<group>"; };
 		1F47FC98602B3FA3AD1C8F09 /* BatchEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchEditorScreen.swift; sourceTree = "<group>"; };
 		20F41F558EC05906DA35DB71 /* LibraryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScreen.swift; sourceTree = "<group>"; };
-		2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2150BE1723ABB1A6F039D228 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		28189CC4DC44D3852945930F /* ShotStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotStats.swift; sourceTree = "<group>"; };
 		2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyPose.swift; sourceTree = "<group>"; };
 		2D9718A935E905B1FB6A3206 /* CubeLUT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeLUT.swift; sourceTree = "<group>"; };
@@ -197,7 +199,7 @@
 		8779A1B03D33D173E499C524 /* ReflectionHeuristic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionHeuristic.swift; sourceTree = "<group>"; };
 		90C57E79AFFAD7B306E43BF5 /* AspectAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectAdvisor.swift; sourceTree = "<group>"; };
 		91BB4DEC28A9F3F3B96103C4 /* EdgeAwareSharpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeAwareSharpening.swift; sourceTree = "<group>"; };
-		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E4239EF9A0341DB36941982 /* VariantStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantStrip.swift; sourceTree = "<group>"; };
 		9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectRatio.swift; sourceTree = "<group>"; };
 		A21238AAA9363D207C18E0BD /* ShotKitUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ShotKitUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -206,7 +208,9 @@
 		A96FE6C60708AC2FA44BE161 /* ShotDurationAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotDurationAdvisor.swift; sourceTree = "<group>"; };
 		AF14E38E17CCAFAD039CF92A /* DeviceProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProfile.swift; sourceTree = "<group>"; };
 		B3BB7AA0DD8005B788C2406E /* CameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSession.swift; sourceTree = "<group>"; };
+		B48F2BAE882684BCFF8B2338 /* NoiseReductionPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoiseReductionPlan.swift; sourceTree = "<group>"; };
 		B5989B13EE2C5CB6D9E0CF58 /* ExposureRampPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureRampPlanner.swift; sourceTree = "<group>"; };
+		B658CD8F3306A62F31775D5A /* NoiseReductionPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoiseReductionPlanTests.swift; sourceTree = "<group>"; };
 		B8A1EA4B6C5AE98BCB4AD245 /* VideoDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDirector.swift; sourceTree = "<group>"; };
 		BA86B491602F19E2280F59AF /* PhotoProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoProcessor.swift; sourceTree = "<group>"; };
 		BB17C9E30601681135C3DB5F /* MasterLUTTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterLUTTests.swift; sourceTree = "<group>"; };
@@ -299,6 +303,7 @@
 				4A11360F5CAFFABA8071C31F /* MasterLUT.swift */,
 				480E9310D1ADF5BCAA6B00CB /* MomentDetector.swift */,
 				6C9EA76AF76DA07B16C70540 /* MotionTilt.swift */,
+				B48F2BAE882684BCFF8B2338 /* NoiseReductionPlan.swift */,
 				62A1F6FBEA3B1B49C7B3A334 /* OcclusionEstimator.swift */,
 				4310C1D26413F729C80E8780 /* OutputQC.swift */,
 				54FF392431F6453FBE8677E6 /* PreferenceLearner.swift */,
@@ -358,6 +363,7 @@
 				329A6EAC1FA583C3F30CCF07 /* GapFixTests.swift */,
 				0D9277D1C2CBEB067B7D57BE /* HaloDetectorTests.swift */,
 				BB17C9E30601681135C3DB5F /* MasterLUTTests.swift */,
+				B658CD8F3306A62F31775D5A /* NoiseReductionPlanTests.swift */,
 				460D5E5B37E0FE84699A6D12 /* PhotoProcessorNormalizedTests.swift */,
 				49F99083D4777C8B024FD0F4 /* PortraitGeometryTests.swift */,
 				5E247490442011279BA1EBBC /* ProEntitlementsTests.swift */,
@@ -566,6 +572,7 @@
 				99084C90FE56644D2629E300 /* GapFixTests.swift in Sources */,
 				442FD25B44E8BE11B1A766BC /* HaloDetectorTests.swift in Sources */,
 				41159B5A1EDF7B7A6DDA1366 /* MasterLUTTests.swift in Sources */,
+				390E914BDE870A2CC3930448 /* NoiseReductionPlanTests.swift in Sources */,
 				482BB862FC23A18009BD1363 /* PhotoProcessorNormalizedTests.swift in Sources */,
 				DFE83CAE1676952726093CB9 /* PortraitGeometryTests.swift in Sources */,
 				CA25B861B172B5DCE4083CB6 /* ProEntitlementsTests.swift in Sources */,
@@ -628,6 +635,7 @@
 				F83A30BC9ECDD09BB52834B6 /* MasterLUT.swift in Sources */,
 				E1E039E069313E7B6B6E3069 /* MomentDetector.swift in Sources */,
 				7AAC450A348E53F9FCEC8AE4 /* MotionTilt.swift in Sources */,
+				3AE93EEB4EF04AF73BF9B803 /* NoiseReductionPlan.swift in Sources */,
 				E508CC11A3F5B744D7B2886E /* OcclusionEstimator.swift in Sources */,
 				B8B100A23A1E1122DA47C17F /* OutputQC.swift in Sources */,
 				18CCB8B06BAA73B0CE25500E /* OverlayCanvas.swift in Sources */,
@@ -699,7 +707,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = H5YQ9HSATA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ShotKit/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -806,7 +813,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = H5YQ9HSATA;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ShotKit/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
