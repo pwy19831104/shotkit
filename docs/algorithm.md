@@ -89,6 +89,7 @@
 | E57 | 二轮评估 P1 | 主体贴边裁切；高瘦主体画幅一刀切 | ✅ v64 |
 | E58 | 受控反射柔化 | 偏振模拟/受控去反光未落地（仅检测） | ✅ v65 |
 | E59 | 指标快照采集 | 客观 gate 指标集缺失，无法配对回归 | ✅ v66 |
+| E60 | 缺口接线批次 1 | 手抖抑制空转；roll/halo 指标占位 | ✅ v67 |
 | E13 | 检测+跟踪混合 | 全量检测每帧跑；无帧间跟踪短帧框 | ✅ v33 |
 | E15 | 场景参数表 | 参数硬编码，不可读不可调 | ✅ v26 |
 | E16 | 成片分享 | 拍完只能存相册，无分享闭环 | ✅ v27 |
@@ -190,12 +191,21 @@
 
 **注意**：中断恢复需真机验证（模拟器不触发 AVCaptureSession 中断）。
 
-## 下一批（v67）
+## 下一批（v68）
 
-1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时 + 机型档位/策略表 + 最近拍摄指标）+ README 验收清单（已含预期值）上真机验证 A1-E59。
+1. **真机验收**：用自检页（含分享导出 + 使用统计 + 处理耗时 + 机型档位/策略表 + 最近拍摄指标）+ README 验收清单（已含预期值）上真机验证 A1-E60。
 2. **性能基准**：旧机型帧率/发热实测，调 AnalysisThrottle 参数（模拟器基线已在 v24 就位）。
 
 ---
+
+## E60 缺口接线批次 1 ✅
+
+逐项 code review 发现 6 个「引擎就绪但未接线」缺口，本批修复低成本两个（⑥变焦持续误差经核实已存在——pendingDirection+settleTime，review 误报）：
+
+- **② 手抖抑制接线**：MotionTilt 新增 roll 角速度计算（原始样本差分 + EMA 0.2）→ `stability(fromRollVelocity:)`（≥20°/s → 0）；RootView → MasterDirector.motionStability → MomentDetector.stability 全链路打通——手抖时瞬间质量打折真实生效。
+- **③ 指标占位接线**：CameraSession.currentRollDegrees（RootView 写入）；`PhotoProcessor.measureHalo`（64×64 降采样行扫描，背景取两侧较亮平台 max——自然阶梯边缘不误判）；CaptureMetrics rollDegrees/haloOvershoot 实测 + OutputQC halo 实测（QC 也不再是假指标）；QC/指标移到渲染后（测成片而非分析帧）。
+- 6 个单测（稳定度映射 3 + halo 实测 3：平坦/亮线过冲/自然边缘），302 → 308。
+
 
 ## E59 指标快照采集 ✅
 

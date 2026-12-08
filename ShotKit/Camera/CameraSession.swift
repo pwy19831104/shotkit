@@ -67,6 +67,8 @@ final class CameraSession: NSObject, ObservableObject {
     /// 最近一次拍摄的处理耗时（快门到保存完成）。
     @Published private(set) var lastProcessingTime: TimeInterval?
     @Published private(set) var currentZoom: CGFloat = 1
+    /// v67：当前陀螺仪 roll（RootView 写入）——指标快照接线，不再占位。
+    var currentRollDegrees: CGFloat?
     @Published private(set) var minZoom: CGFloat = 1
     @Published private(set) var maxZoom: CGFloat = 5
     @Published private(set) var analysisSize = CGSize(width: 1080, height: 1920)
@@ -756,39 +758,6 @@ final class CameraSession: NSObject, ObservableObject {
                                request: CaptureRequest?, originalData: Data? = nil) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
-            // P1-7：成片质检（客观指标 → 警告提示）
-            let qc = OutputQC.assess(.init(haloOvershoot: 0,
-                                           highlightClipping: request?.analysis?.highlightClipping ?? 0,
-                                           shadowClipping: request?.analysis?.shadowClipping ?? 0))
-            if case .warn(let reason) = qc {
-                DispatchQueue.main.async { self.lastError = "成片提示：\(reason)" }
-            }
-            // v66：客观指标快照（专家 P2-8 配对回归门控采集）。
-            if let analysis = request?.analysis {
-                let subject = analysis.person ?? analysis.bodyPose?.extent ?? analysis.salient
-                let subjectFill: Double
-                if let s = subject, let planHeight = request?.plan?.rect.height, planHeight > 0 {
-                    subjectFill = Double(s.height / planHeight)
-                } else {
-                    subjectFill = 0
-                }
-                ShotStats.shared.recordMetrics(CaptureMetrics(
-                    version: "v66",
-                    reflectionSuspicion: Double(ReflectionHeuristic.suspicion(
-                        highlightClipping: analysis.highlightClipping,
-                        brightness: analysis.brightness)),
-                    whiteBalanceTarget: Double((request?.mode ?? .auto).whiteBalance.temperature),
-                    highlightClipping: Double(analysis.highlightClipping),
-                    shadowClipping: Double(analysis.shadowClipping),
-                    subjectFillRatio: subjectFill,
-                    occlusionRatio: Double(OcclusionEstimator.estimate(
-                        shadowClipping: analysis.shadowClipping,
-                        brightness: analysis.brightness)),
-                    rollDegrees: nil,
-                    haloOvershoot: 0,
-                    capturedAt: Date()
-                ))
-            }
             let normalized = PhotoProcessor.normalized(image)
             let context = RenderContext(
                 analysis: request?.analysis ?? FrameAnalysis(),
@@ -818,6 +787,39 @@ final class CameraSession: NSObject, ObservableObject {
                 analysis: request?.analysis
             )
 
+            // v67：成片 halo 过冲实测 + QC + 指标快照（roll/halo 接线，不再占位）。
+            let halo = PhotoProcessor.measureHalo(of: rendered ?? normalized)
+            let qc = OutputQC.assess(.init(haloOvershoot: halo,
+                                           highlightClipping: request?.analysis?.highlightClipping ?? 0,
+                                           shadowClipping: request?.analysis?.shadowClipping ?? 0))
+            if case .warn(let reason) = qc {
+                DispatchQueue.main.async { self.lastError = "成片提示：\(reason)" }
+            }
+            if let analysis = request?.analysis {
+                let subject = analysis.person ?? analysis.bodyPose?.extent ?? analysis.salient
+                let subjectFill: Double
+                if let s = subject, let planHeight = request?.plan?.rect.height, planHeight > 0 {
+                    subjectFill = Double(s.height / planHeight)
+                } else {
+                    subjectFill = 0
+                }
+                ShotStats.shared.recordMetrics(CaptureMetrics(
+                    version: "v67",
+                    reflectionSuspicion: Double(ReflectionHeuristic.suspicion(
+                        highlightClipping: analysis.highlightClipping,
+                        brightness: analysis.brightness)),
+                    whiteBalanceTarget: Double((request?.mode ?? .auto).whiteBalance.temperature),
+                    highlightClipping: Double(analysis.highlightClipping),
+                    shadowClipping: Double(analysis.shadowClipping),
+                    subjectFillRatio: subjectFill,
+                    occlusionRatio: Double(OcclusionEstimator.estimate(
+                        shadowClipping: analysis.shadowClipping,
+                        brightness: analysis.brightness)),
+                    rollDegrees: self.currentRollDegrees.map(Double.init),
+                    haloOvershoot: Double(halo),
+                    capturedAt: Date()
+                ))
+            }
             if let rendered {
                 DispatchQueue.main.async { self.renderHealth.recordSuccess() }
                 self.save(rendered,

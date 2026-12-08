@@ -69,8 +69,12 @@ struct RootView: View {
         director.onExposureRequest = { [weak camera] bias in
             camera?.setExposureBias(bias)
         }
-        tilt.onUpdate = { [weak director] degrees in
+        tilt.onUpdate = { [weak director, weak camera] degrees in
             director?.updateMotionTilt(degrees)
+            camera?.currentRollDegrees = degrees
+        }
+        tilt.onStabilityUpdate = { [weak director] stability in
+            director?.updateMotionStability(stability)
         }
         director.onMomentCapture = { [weak director, weak camera] in
             guard let director, let camera else { return }

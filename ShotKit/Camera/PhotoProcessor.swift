@@ -138,6 +138,38 @@ enum PhotoProcessor {
         return mutable as Data
     }
 
+    /// v67：成片 halo 过冲实测（专家指标：边缘邻域亮度剖面峰值/背景比）。
+    /// 64×64 降采样行扫描；背景取两侧较亮平台（max）——自然阶梯边缘不误判，
+    /// 只有亮线高于两侧平台（真过冲）才计分。无峰值返回 0。
+    static func measureHalo(of image: UIImage) -> CGFloat {
+        guard let cgImage = image.cgImage else { return 0 }
+        let side = 64
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let bitmap = CGContext(data: &pixels, width: side, height: side,
+                                     bitsPerComponent: 8, bytesPerRow: side * 4,
+                                     space: colorSpace,
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        bitmap.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        func luma(_ x: Int, _ y: Int) -> CGFloat {
+            let o = (y * side + x) * 4
+            return (0.299 * CGFloat(pixels[o]) + 0.587 * CGFloat(pixels[o + 1]) + 0.114 * CGFloat(pixels[o + 2])) / 255
+        }
+        var maxOvershoot: CGFloat = 0
+        for y in 0..<side {
+            for x in 5..<(side - 5) {
+                let peak = luma(x, y)
+                guard peak > 0.15, peak > luma(x - 1, y), peak >= luma(x + 1, y) else { continue }
+                let leftBg = (luma(x - 5, y) + luma(x - 4, y) + luma(x - 3, y)) / 3
+                let rightBg = (luma(x + 3, y) + luma(x + 4, y) + luma(x + 5, y)) / 3
+                let background = max(leftBg, rightBg)
+                let ratio = HaloDetector.overshootRatio(peak: peak, background: background)
+                maxOvershoot = max(maxOvershoot, ratio)
+            }
+        }
+        return maxOvershoot
+    }
+
     static func normalized(_ image: UIImage) -> UIImage {
         guard image.imageOrientation != .up, image.cgImage != nil else { return image }
         // 画布用显示尺寸（UIKit 已按 orientation 转正），不依赖 cgImage 物理像素方向。

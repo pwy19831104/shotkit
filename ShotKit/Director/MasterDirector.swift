@@ -53,6 +53,12 @@ final class MasterDirector: ObservableObject {
 
     /// 陀螺仪水平（视觉地平线缺失时的兜底）。
     @Published private(set) var motionTilt: CGFloat?
+    /// v67：陀螺仪稳定度（0...1，手抖时降低）——接决定性瞬间手抖抑制。
+    @Published private(set) var motionStability: CGFloat = 1
+
+    func updateMotionStability(_ value: CGFloat) {
+        motionStability = value
+    }
 
     /// 自动捕捉触发（仅决定性瞬间峰值时）。
     var onMomentCapture: (() -> Void)?
@@ -221,6 +227,7 @@ final class MasterDirector: ObservableObject {
         // 1.5 决定性瞬间：峰值检测 + 自动捕捉。
         moment = momentDetector.update(faceQuality: analysis.faceQuality,
                                        sharpness: analysis.sharpness,
+                                       stability: motionStability,
                                        now: now.timeIntervalSince1970)
         if moment.captured {
             onMomentCapture?()

@@ -34,10 +34,15 @@ final class MotionTiltProvider {
     private var smoother = TiltSmoother()
     private(set) var rollDegrees: CGFloat?
     private(set) var pitchDegrees: CGFloat?
+    /// v67：手持稳定度 0...1（roll 角速度驱动）——决定性瞬间手抖抑制接线。
+    private(set) var stability: CGFloat = 1
+    private var lastRawSample: (time: TimeInterval, degrees: CGFloat)?
+    private var smoothedVelocity: CGFloat = 0
 
     var onUpdate: ((CGFloat) -> Void)?
     /// C1：俯仰角更新（正 = 俯拍，镜头向下）。
     var onPitchUpdate: ((CGFloat) -> Void)?
+    var onStabilityUpdate: ((CGFloat) -> Void)?
 
     func start() {
         guard motion.isDeviceMotionAvailable else { return }
@@ -46,6 +51,17 @@ final class MotionTiltProvider {
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let self, let data else { return }
             let degrees = Self.angle(fromRoll: CGFloat(data.attitude.roll))
+            // v67：用原始样本算角速度（不受死区影响），EMA 平滑后映射稳定度。
+            if let last = self.lastRawSample {
+                let dt = data.timestamp - last.time
+                if dt > 0.001 {
+                    let velocity = (degrees - last.degrees) / CGFloat(dt)
+                    self.smoothedVelocity = self.smoothedVelocity * 0.8 + velocity * 0.2
+                    self.stability = Self.stability(fromRollVelocity: self.smoothedVelocity)
+                    self.onStabilityUpdate?(self.stability)
+                }
+            }
+            self.lastRawSample = (data.timestamp, degrees)
             guard let smoothed = self.smoother.update(degrees) else { return }
             self.rollDegrees = smoothed
             self.onUpdate?(smoothed)
@@ -63,6 +79,11 @@ final class MotionTiltProvider {
     /// 设备 roll（弧度）→ 画面倾斜角（度）。与视觉地平线约定一致：正 = 向左倾。
     static func angle(fromRoll radians: CGFloat) -> CGFloat {
         -radians * 180 / .pi
+    }
+
+    /// v67：roll 角速度（度/秒）→ 稳定度 0...1。≥20°/s 视为剧烈手抖。
+    static func stability(fromRollVelocity degreesPerSecond: CGFloat) -> CGFloat {
+        1 - min(abs(degreesPerSecond) / 20, 1)
     }
 
     /// 设备 pitch（弧度）→ 俯仰角（度）。正 = 俯拍（镜头向下）。
