@@ -177,3 +177,29 @@ final class OutputQCTests: XCTestCase {
         XCTAssertEqual(verdict, .warn("暗部过暗"))
     }
 }
+
+final class AspectAdvisorTests: XCTestCase {
+
+    func testLeadingLineStreetPrefersNineSixteen() {
+        let advised = AspectAdvisor.advise(mode: .street,
+                                           leadingLineStrength: 0.5,
+                                           symmetry: nil)
+        XCTAssertEqual(advised, .nineSixteen)
+    }
+
+    func testSymmetryLandscapeKeepsThreeFour() {
+        let advised = AspectAdvisor.advise(mode: .landscape,
+                                           leadingLineStrength: nil,
+                                           symmetry: 0.8)
+        XCTAssertEqual(advised, .threeFour)
+    }
+
+    func testWeakFeaturesFallBackToModeAspect() {
+        XCTAssertEqual(AspectAdvisor.advise(mode: .street,
+                                            leadingLineStrength: 0.2,
+                                            symmetry: 0.5), .fourFive)
+        XCTAssertEqual(AspectAdvisor.advise(mode: .portrait,
+                                            leadingLineStrength: nil,
+                                            symmetry: nil), .fourFive)
+    }
+}

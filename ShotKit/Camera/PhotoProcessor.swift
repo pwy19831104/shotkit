@@ -34,7 +34,12 @@ enum LookPreset: String, CaseIterable, Identifiable, Codable {
 }
 
 enum PhotoProcessor {
-    private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let context = CIContext(options: [
+        .cacheIntermediates: false,
+        // P1-6：统一色彩空间声明（专家建议——统一输入/输出色彩空间与 ICC）。
+        .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any,
+        .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any
+    ])
 
     /// 三连拍融合输入：mid 就是 render 的入参 image。
     struct FusionInputs {
@@ -147,7 +152,8 @@ enum PhotoProcessor {
         let tone = ToneMapping.decide(.init(shadowFraction: analysis?.shadowClipping ?? 0.2,
                                             highlightFraction: analysis?.highlightClipping ?? 0.02))
         let wb = mode.whiteBalance
-        let sharpen = AdaptiveSharpness.intensity(forLuma: averageLuma(of: image))
+        let luma = averageLuma(of: image)
+        let sharpen = AdaptiveSharpness.intensity(forLuma: luma)
 
         var output = image
         switch look {
@@ -227,6 +233,14 @@ enum PhotoProcessor {
             output = output.applyingFilter("CIVignette", parameters: [
                 kCIInputIntensityKey: 0.55,
                 kCIInputRadiusKey: 1.4
+            ])
+        }
+
+        // v62 P1-6：低亮度噪声感知降噪（与锐化联合调参——先降噪后锐化）。
+        if luma < 0.25 {
+            output = output.applyingFilter("CINoiseReduction", parameters: [
+                "inputNoiseLevel": 0.05,
+                kCIInputSharpnessKey: 0.4
             ])
         }
 

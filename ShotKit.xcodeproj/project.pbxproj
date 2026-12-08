@@ -100,6 +100,7 @@
 		EF0F8AED6287151657B556D8 /* ExposureRampPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5989B13EE2C5CB6D9E0CF58 /* ExposureRampPlanner.swift */; };
 		F0D0733983B8BAB614A32DA6 /* CropPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F8BDE8C132626D21363CA6F /* CropPlanner.swift */; };
 		F83A30BC9ECDD09BB52834B6 /* MasterLUT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A11360F5CAFFABA8071C31F /* MasterLUT.swift */; };
+		FC14831AA3DE49D1DE18E10B /* AspectAdvisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C57E79AFFAD7B306E43BF5 /* AspectAdvisor.swift */; };
 		FF4D9EA1054E59FFE93A5518 /* StaticPhotoAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B9C2A46DC34542D7644945 /* StaticPhotoAnalyzer.swift */; };
 /* End PBXBuildFile section */
 
@@ -179,6 +180,7 @@
 		82162ED07A703ACD7AB2124B /* CropMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropMapper.swift; sourceTree = "<group>"; };
 		82DC2C5DCF1052C3512C8722 /* AdaptiveSharpness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveSharpness.swift; sourceTree = "<group>"; };
 		86FFCB483E98923C0811986E /* GroupFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupFraming.swift; sourceTree = "<group>"; };
+		90C57E79AFFAD7B306E43BF5 /* AspectAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectAdvisor.swift; sourceTree = "<group>"; };
 		91BB4DEC28A9F3F3B96103C4 /* EdgeAwareSharpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeAwareSharpening.swift; sourceTree = "<group>"; };
 		99669109046F2C89A6757445 /* ShotKit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShotKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E4239EF9A0341DB36941982 /* VariantStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VariantStrip.swift; sourceTree = "<group>"; };
@@ -248,6 +250,7 @@
 				E7E9B3077FF9BDE0EC932CE2 /* AnalysisCapabilities.swift */,
 				D51DA57062E83897D1EF3D2B /* AnalysisThrottle.swift */,
 				1F46B6E28912A510B7A67D26 /* AngleAdvisor.swift */,
+				90C57E79AFFAD7B306E43BF5 /* AspectAdvisor.swift */,
 				9E9E1AE8DB30D3012B4E241D /* AspectRatio.swift */,
 				CFA34411B77F65AF24DEF382 /* BatchProcessor.swift */,
 				2AB311DF9BB6AE47A7E06065 /* BodyPose.swift */,
@@ -553,6 +556,7 @@
 				A296C4A1B293786AEF4A358B /* AnalysisCapabilities.swift in Sources */,
 				01AFE70770DD0817317682BC /* AnalysisThrottle.swift in Sources */,
 				B3748EC5205FF10AF26F5064 /* AngleAdvisor.swift in Sources */,
+				FC14831AA3DE49D1DE18E10B /* AspectAdvisor.swift in Sources */,
 				B2C5F26A9613449902CAF316 /* AspectRatio.swift in Sources */,
 				3D2607179396CC069B9E46B0 /* BatchEditorScreen.swift in Sources */,
 				3E8380A0F0A467F63FA14352 /* BatchProcessor.swift in Sources */,
