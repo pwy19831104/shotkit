@@ -146,10 +146,6 @@ enum PhotoProcessor {
                 "inputNeutral": CIVector(x: 6500, y: 0),
                 "inputTargetNeutral": CIVector(x: wb.temperature, y: wb.tint)
             ])
-            output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.2,
-                kCIInputIntensityKey: sharpen
-            ])
 
         case .cinematic:
             output = output.applyingFilter("CIToneCurve", parameters: [
@@ -172,10 +168,6 @@ enum PhotoProcessor {
                 kCIInputIntensityKey: 0.45,
                 kCIInputRadiusKey: 1.6
             ])
-            output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: sharpen
-            ])
 
         case .mono:
             output = output.applyingFilter("CIPhotoEffectMono")
@@ -186,10 +178,6 @@ enum PhotoProcessor {
             output = output.applyingFilter("CIVignette", parameters: [
                 kCIInputIntensityKey: 0.3,
                 kCIInputRadiusKey: 1.7
-            ])
-            output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: sharpen
             ])
 
         case .film:
@@ -208,10 +196,6 @@ enum PhotoProcessor {
                 kCIInputIntensityKey: 0.35,
                 kCIInputRadiusKey: 1.5
             ])
-            output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: sharpen
-            ])
 
         case .noir:
             // 硬调：高反差黑白 + 强暗角
@@ -224,10 +208,16 @@ enum PhotoProcessor {
                 kCIInputIntensityKey: 0.55,
                 kCIInputRadiusKey: 1.4
             ])
-            output = output.applyingFilter("CIUnsharpMask", parameters: [
-                kCIInputRadiusKey: 1.1,
+        }
+
+        // v58：统一锐化 + 边缘感知抑制（专家报告 P0-2：强边缘防 halo 白边）。
+        if sharpen > 0.01 {
+            let sharpened = output.applyingFilter("CIUnsharpMask", parameters: [
+                kCIInputRadiusKey: 1.2,
                 kCIInputIntensityKey: sharpen
             ])
+            output = EdgeAwareSharpening.apply(unsharpened: output,
+                                               sharpened: sharpened) ?? sharpened
         }
         return output
     }
