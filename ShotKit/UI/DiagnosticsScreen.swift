@@ -60,6 +60,17 @@ struct DiagnosticsScreen: View {
                     .foregroundStyle(.red)
                 }
                 .id(statsRefresh)
+                Section("最近拍摄指标") {
+                    if let metrics = ShotStats.shared.lastMetrics {
+                        Text(metrics.summary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("暂无——拍摄后自动记录")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Section("拍摄测试") {
                     Button("拍摄一张查看分辨率") {
                         camera.capture(plan: nil,

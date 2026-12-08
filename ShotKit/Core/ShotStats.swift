@@ -26,6 +26,18 @@ struct ShotStats {
             .sorted { $0.count > $1.count }
     }
 
+    /// v66：最近一次拍摄的客观指标快照（专家 P2-8 配对回归门控）。
+    var lastMetrics: CaptureMetrics? {
+        guard let data = store.data(forKey: "shotkit.stats.lastMetrics") else { return nil }
+        return try? JSONDecoder().decode(CaptureMetrics.self, from: data)
+    }
+
+    func recordMetrics(_ metrics: CaptureMetrics) {
+        if let data = try? JSONEncoder().encode(metrics) {
+            store.set(data, forKey: "shotkit.stats.lastMetrics")
+        }
+    }
+
     func recordShot(mode: SceneMode, hdr: Bool) {
         store.set(totalShots + 1, forKey: "shotkit.stats.total")
         store.set(modeCount(mode) + 1, forKey: "shotkit.stats.mode.\(mode.rawValue)")

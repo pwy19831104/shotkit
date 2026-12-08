@@ -318,3 +318,42 @@ final class ReflectionSuppressorTests: XCTestCase {
         XCTAssertNotEqual(zero, full, "不同强度的柔化输出应不同")
     }
 }
+
+final class CaptureMetricsTests: XCTestCase {
+
+    func testCodableRoundTrip() {
+        let metrics = CaptureMetrics(version: "v66",
+                                     reflectionSuspicion: 0.3,
+                                     whiteBalanceTarget: 6650,
+                                     highlightClipping: 0.02,
+                                     shadowClipping: 0.1,
+                                     subjectFillRatio: 0.45,
+                                     occlusionRatio: 0.2,
+                                     rollDegrees: 1.5,
+                                     haloOvershoot: 0.1,
+                                     capturedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let data = try! JSONEncoder().encode(metrics)
+        let decoded = try! JSONDecoder().decode(CaptureMetrics.self, from: data)
+        XCTAssertEqual(decoded, metrics)
+    }
+
+    func testSummaryContainsKeyMetrics() {
+        let metrics = CaptureMetrics(version: "v66",
+                                     reflectionSuspicion: 0.3,
+                                     whiteBalanceTarget: 6650,
+                                     highlightClipping: 0.02,
+                                     shadowClipping: 0.1,
+                                     subjectFillRatio: 0.45,
+                                     occlusionRatio: 0.2,
+                                     rollDegrees: 1.5,
+                                     haloOvershoot: 0.1,
+                                     capturedAt: Date())
+        let summary = metrics.summary
+        XCTAssertTrue(summary.contains("版本 v66"))
+        XCTAssertTrue(summary.contains("反射"))
+        XCTAssertTrue(summary.contains("色温"))
+        XCTAssertTrue(summary.contains("主体占比"))
+        XCTAssertTrue(summary.contains("遮挡"))
+        XCTAssertTrue(summary.contains("水平"))
+    }
+}

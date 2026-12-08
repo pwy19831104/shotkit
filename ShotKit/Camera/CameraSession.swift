@@ -763,6 +763,32 @@ final class CameraSession: NSObject, ObservableObject {
             if case .warn(let reason) = qc {
                 DispatchQueue.main.async { self.lastError = "成片提示：\(reason)" }
             }
+            // v66：客观指标快照（专家 P2-8 配对回归门控采集）。
+            if let analysis = request?.analysis {
+                let subject = analysis.person ?? analysis.bodyPose?.extent ?? analysis.salient
+                let subjectFill: Double
+                if let s = subject, let planHeight = request?.plan?.rect.height, planHeight > 0 {
+                    subjectFill = Double(s.height / planHeight)
+                } else {
+                    subjectFill = 0
+                }
+                ShotStats.shared.recordMetrics(CaptureMetrics(
+                    version: "v66",
+                    reflectionSuspicion: Double(ReflectionHeuristic.suspicion(
+                        highlightClipping: analysis.highlightClipping,
+                        brightness: analysis.brightness)),
+                    whiteBalanceTarget: Double((request?.mode ?? .auto).whiteBalance.temperature),
+                    highlightClipping: Double(analysis.highlightClipping),
+                    shadowClipping: Double(analysis.shadowClipping),
+                    subjectFillRatio: subjectFill,
+                    occlusionRatio: Double(OcclusionEstimator.estimate(
+                        shadowClipping: analysis.shadowClipping,
+                        brightness: analysis.brightness)),
+                    rollDegrees: nil,
+                    haloOvershoot: 0,
+                    capturedAt: Date()
+                ))
+            }
             let normalized = PhotoProcessor.normalized(image)
             let context = RenderContext(
                 analysis: request?.analysis ?? FrameAnalysis(),
