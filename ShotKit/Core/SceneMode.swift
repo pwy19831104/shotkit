@@ -107,6 +107,19 @@ enum SceneMode: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 场景白平衡目标（B1）：色温 K + 色调偏移，替换固定 6500→6750 硬编码。
+    /// night 冷调夜色、food 暖调食欲、portrait 肤色保护。
+    var whiteBalance: (temperature: CGFloat, tint: CGFloat) {
+        switch self {
+        case .auto, .street: return (6650, 0)
+        case .portrait: return (6600, 0)
+        case .landscape: return (6400, 0)
+        case .night: return (5500, -4)
+        case .food: return (7200, 6)
+        case .pet: return (6500, 0)
+        }
+    }
+
     var look: LookPreset {
         switch self {
         case .auto, .portrait, .night, .food, .pet: .natural

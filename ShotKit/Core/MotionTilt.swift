@@ -33,8 +33,11 @@ final class MotionTiltProvider {
     private let motion = CMMotionManager()
     private var smoother = TiltSmoother()
     private(set) var rollDegrees: CGFloat?
+    private(set) var pitchDegrees: CGFloat?
 
     var onUpdate: ((CGFloat) -> Void)?
+    /// C1：俯仰角更新（正 = 俯拍，镜头向下）。
+    var onPitchUpdate: ((CGFloat) -> Void)?
 
     func start() {
         guard motion.isDeviceMotionAvailable else { return }
@@ -46,6 +49,9 @@ final class MotionTiltProvider {
             guard let smoothed = self.smoother.update(degrees) else { return }
             self.rollDegrees = smoothed
             self.onUpdate?(smoothed)
+            let pitch = Self.pitch(fromPitch: CGFloat(data.attitude.pitch))
+            self.pitchDegrees = pitch
+            self.onPitchUpdate?(pitch)
         }
     }
 
@@ -57,6 +63,11 @@ final class MotionTiltProvider {
     /// 设备 roll（弧度）→ 画面倾斜角（度）。与视觉地平线约定一致：正 = 向左倾。
     static func angle(fromRoll radians: CGFloat) -> CGFloat {
         -radians * 180 / .pi
+    }
+
+    /// 设备 pitch（弧度）→ 俯仰角（度）。正 = 俯拍（镜头向下）。
+    static func pitch(fromPitch radians: CGFloat) -> CGFloat {
+        radians * 180 / .pi
     }
 }
 

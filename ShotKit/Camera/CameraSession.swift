@@ -476,6 +476,7 @@ final class CameraSession: NSObject, ObservableObject {
     }
 
     func focus(at viewPoint: CGPoint, in geometry: PreviewGeometry) {
+        lastManualFocusAt = Date()
         guard let layer = previewLayer else { return }
         let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: viewPoint)
         sessionQueue.async { [weak self] in
@@ -489,6 +490,33 @@ final class CameraSession: NSObject, ObservableObject {
                 if device.isExposurePointOfInterestSupported {
                     device.exposurePointOfInterest = devicePoint
                     device.exposureMode = .continuousAutoExposure
+                }
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    /// 用户手动对焦时间戳（点按对焦后 3 秒内不自动驱动）；自动对焦节流。
+    private var lastManualFocusAt: Date = .distantPast
+    private var lastAutoFocusAt: Date = .distantPast
+
+    /// A1：主体自动对焦驱动——分析主体中心 → 设备对焦兴趣点（连续对焦）。
+    /// 锁定时或用户刚手动对焦后不驱动，尊重用户意图。
+    func driveAutoFocus(normalizedPoint: CGPoint) {
+        guard lockPolicy.autoAdjustmentAllowed else { return }
+        let now = Date()
+        guard now.timeIntervalSince(lastManualFocusAt) > 3,
+              now.timeIntervalSince(lastAutoFocusAt) > 1 else { return }
+        lastAutoFocusAt = now
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.device else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported {
+                    // 分析归一化（CG 语义 y 向上）→ 设备坐标（y 向下，左上原点）
+                    device.focusPointOfInterest = CGPoint(x: min(max(normalizedPoint.x, 0), 1),
+                                                          y: min(max(1 - normalizedPoint.y, 0), 1))
+                    device.focusMode = .continuousAutoFocus
                 }
                 device.unlockForConfiguration()
             } catch { }
@@ -733,7 +761,9 @@ final class CameraSession: NSObject, ObservableObject {
                 aspect: request?.aspect ?? .fourFive,
                 look: request?.look ?? .natural,
                 fusion: fusion,
-                mirrored: request?.mirrored == true
+                mirrored: request?.mirrored == true,
+                mode: request?.mode ?? .auto,
+                analysis: request?.analysis
             )
 
             if let rendered {

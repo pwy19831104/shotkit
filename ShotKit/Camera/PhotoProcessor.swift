@@ -47,7 +47,9 @@ enum PhotoProcessor {
                        aspect: AspectRatio,
                        look: LookPreset,
                        fusion: FusionInputs? = nil,
-                       mirrored: Bool = false) -> UIImage? {
+                       mirrored: Bool = false,
+                       mode: SceneMode = .auto,
+                       analysis: FrameAnalysis? = nil) -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
         let extent = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
         var ciImage = CIImage(cgImage: cgImage)
@@ -92,7 +94,7 @@ enum PhotoProcessor {
             }
         }
 
-        ciImage = applyLook(ciImage, look: look)
+        ciImage = applyLook(ciImage, look: look, mode: mode, analysis: analysis)
 
         guard let output = context.createCGImage(ciImage, from: ciImage.extent) else { return nil }
         return UIImage(cgImage: output, scale: 1, orientation: .up)
@@ -113,14 +115,21 @@ enum PhotoProcessor {
         }
     }
 
-    private static func applyLook(_ image: CIImage, look: LookPreset) -> CIImage {
+    private static func applyLook(_ image: CIImage, look: LookPreset,
+                                  mode: SceneMode, analysis: FrameAnalysis?) -> CIImage {
+        // B1/B2/A2：场景白平衡、直方图驱动影调、自适应锐化（v50 专业化升级）。
+        let tone = ToneMapping.decide(.init(shadowFraction: analysis?.shadowClipping ?? 0.2,
+                                            highlightFraction: analysis?.highlightClipping ?? 0.02))
+        let wb = mode.whiteBalance
+        let sharpen = AdaptiveSharpness.intensity(forLuma: averageLuma(of: image))
+
         var output = image
         switch look {
         case .natural:
             output = output.applyingFilter("CIHighlightShadowAdjust", parameters: [
                 "inputRadius": 2.0,
-                "inputShadowAmount": 0.25,
-                "inputHighlightAmount": 0.9
+                "inputShadowAmount": tone.shadowAmount,
+                "inputHighlightAmount": tone.highlightAmount
             ])
             output = output.applyingFilter("CIColorControls", parameters: [
                 kCIInputSaturationKey: 1.05,
@@ -129,11 +138,11 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CITemperatureAndTint", parameters: [
                 "inputNeutral": CIVector(x: 6500, y: 0),
-                "inputTargetNeutral": CIVector(x: 6750, y: 2)
+                "inputTargetNeutral": CIVector(x: wb.temperature, y: wb.tint)
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: 1.2,
-                kCIInputIntensityKey: 0.60
+                kCIInputIntensityKey: sharpen
             ])
 
         case .cinematic:
@@ -159,7 +168,7 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: 0.55
+                kCIInputIntensityKey: sharpen
             ])
 
         case .mono:
@@ -174,7 +183,7 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: 0.55
+                kCIInputIntensityKey: sharpen
             ])
 
         case .film:
@@ -195,7 +204,7 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: 0.55
+                kCIInputIntensityKey: sharpen
             ])
 
         case .noir:
@@ -211,9 +220,22 @@ enum PhotoProcessor {
             ])
             output = output.applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: 1.1,
-                kCIInputIntensityKey: 0.55
+                kCIInputIntensityKey: sharpen
             ])
         }
         return output
+    }
+
+    /// 平均亮度（CIAreaAverage 1×1 像素，R 通道近似）。
+    private static func averageLuma(of image: CIImage) -> CGFloat {
+        guard let filter = CIFilter(name: "CIAreaAverage") else { return 0.5 }
+        filter.setValue(image, forKey: kCIInputImageKey)
+        filter.setValue(CIVector(cgRect: image.extent), forKey: kCIInputExtentKey)
+        guard let output = filter.outputImage else { return 0.5 }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        context.render(output, toBitmap: &pixel, rowBytes: 4,
+                       bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                       format: .RGBA8, colorSpace: nil)
+        return CGFloat(pixel[0]) / 255.0
     }
 }

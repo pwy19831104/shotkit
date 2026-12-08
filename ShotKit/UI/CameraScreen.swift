@@ -4,6 +4,8 @@ import UIKit
 struct CameraScreen: View {
     @ObservedObject var camera: CameraSession
     @ObservedObject var director: MasterDirector
+    /// C1：角度建议（RootView 由陀螺仪俯仰角 + 场景语义生成）。
+    var angleAdvice: String? = nil
 
     @State private var focusReticle: CGPoint?
     @State private var showReticle = false
@@ -357,6 +359,18 @@ struct CameraScreen: View {
                 }
                 if isVideoMode {
                     VideoMasterBar(camera: camera)
+                }
+                // C2：景别标签
+                if let shotSize = director.cropPlan?.shotSize {
+                    Text("景别：\(shotSize.title)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.accentGold)
+                }
+                // C1：角度建议
+                if let angleAdvice, !angleAdvice.isEmpty {
+                    Text(angleAdvice)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
                 }
 
                 // 构图教学：为什么这样裁（拍后点评同源）
